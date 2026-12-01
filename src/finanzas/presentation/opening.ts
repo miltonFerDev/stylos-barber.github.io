@@ -21,6 +21,9 @@ export async function handleSetup(container: FinanzasContainer, token: string | 
   const authorized = await container.authorize(ctx, 'VIEW_BALANCES');
   if (!authorized.ok) return json(403, { error: authorized.error.code });
 
+  // Mantiene el calendario al día: crea el período del mes actual si falta.
+  await container.periodsService.ensureCurrentPeriod(ctx);
+
   const [accounts, allPeriods, initialized] = await Promise.all([
     container.masters.findAll('ACCOUNT'),
     container.periods.findAll(),

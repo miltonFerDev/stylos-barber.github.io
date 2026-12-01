@@ -14,6 +14,7 @@ import type { MasterRepository } from '../application/master-data-service';
 import { ObligationsService } from '../application/obligations-service';
 import { OpeningService } from '../application/opening-service';
 import { PaymentsService, type PaymentRepository } from '../application/payments-service';
+import { PeriodsService } from '../application/periods-service';
 import { PermissionService, type Authorizer, type RoleRepository } from '../application/permission-service';
 import { ReportsService } from '../application/reports-service';
 import { TransfersService, type TransferRepository } from '../application/transfers-service';
@@ -21,6 +22,7 @@ import { createServerSupabaseClient } from '../repositories/supabase-server';
 import {
   SupabaseAccountMovementRepository,
   SupabaseAccountingPeriodRepository,
+  SupabasePeriodRepository,
   SupabaseAttachmentRepository,
   SupabaseAuditQueryRepository,
   SupabaseAuditRecorder,
@@ -75,6 +77,7 @@ export type FinanzasContainer = {
   commissionsRepo: CommissionRepository;
   opening: OpeningService;
   appSettings: AppSettingsRepository;
+  periodsService: PeriodsService;
   masters: MasterRepository;
   periods: AccountingPeriodRepository;
 };
@@ -273,6 +276,12 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
 
   const appSettings = new SupabaseAppSettingsRepository(supabase);
 
+  const periodsService = new PeriodsService({
+    periods: new SupabasePeriodRepository(supabase),
+    authorize,
+    createId: () => crypto.randomUUID(),
+  });
+
   const opening = new OpeningService({
     masters,
     movements,
@@ -310,6 +319,7 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     commissionsRepo,
     opening,
     appSettings,
+    periodsService,
     masters,
     periods,
   };

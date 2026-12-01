@@ -98,4 +98,19 @@ describe('PeriodsService', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('PERMISSION_DENIED');
   });
+
+  it('ensureCurrentPeriod crea el periodo del mes actual si falta y es idempotente', async () => {
+    const { service, periods } = createService();
+
+    const first = await service.ensureCurrentPeriod(ctx);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.value.code).toBe('2026-10');
+    expect(first.value.status).toBe('ABIERTO');
+    expect(periods).toHaveLength(1);
+
+    const second = await service.ensureCurrentPeriod(ctx);
+    expect(second.ok).toBe(true);
+    expect(periods).toHaveLength(1); // no duplica
+  });
 });

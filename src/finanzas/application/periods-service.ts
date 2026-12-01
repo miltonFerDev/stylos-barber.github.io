@@ -1,4 +1,5 @@
 import type { AccountingPeriod } from '../domain/periods';
+import { monthBounds, monthPeriodCode } from '../domain/periods';
 import { domainError } from '../domain/errors';
 import type { Authorizer } from './permission-service';
 import type { CommandContext, Result } from '../domain/types';
@@ -33,6 +34,24 @@ export type PeriodsServiceDependencies = {
 
 export class PeriodsService {
   constructor(private readonly dependencies: PeriodsServiceDependencies) {}
+
+  /** Asegura que exista el período del mes actual (crea ABIERTO si falta). Idempotente. */
+  async ensureCurrentPeriod(ctx: CommandContext): Promise<Result<AccountingPeriod>> {
+    const code = monthPeriodCode(ctx.now);
+    const existing = await this.dependencies.periods.findByCode(code);
+    if (existing) return { ok: true, value: existing };
+
+    const { startsOn, endsOn } = monthBounds(ctx.now);
+    const period: AccountingPeriod = {
+      id: this.dependencies.createId(),
+      code,
+      startsOn,
+      endsOn,
+      status: 'ABIERTO',
+    };
+    await this.dependencies.periods.save(period);
+    return { ok: true, value: period };
+  }
 
   async openPeriod(ctx: CommandContext, command: OpenPeriodCommand): Promise<Result<AccountingPeriod>> {
     const authorized = await this.dependencies.authorize(ctx, 'CLOSE_PERIOD');
