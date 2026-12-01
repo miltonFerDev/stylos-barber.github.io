@@ -3,6 +3,7 @@ import { finanzasSupabase } from '../presentation/client';
 import { FinanzasNav, type FinanzasView } from './FinanzasNav';
 import { Login } from './Login';
 import { TableroDireccion } from './TableroDireccion';
+import { FlujoDelDia } from './FlujoDelDia';
 import { ReportarProblema } from './ReportarProblema';
 
 const AgendaTesorería = lazy(() =>
@@ -147,6 +148,7 @@ export function FinanzasShell() {
     <div className="flex min-h-screen flex-col md:flex-row">
       <FinanzasNav view={view} onChange={navigate} />
       <main className="min-w-0 flex-1">
+        <FlujoDelDia view={view} onNavigate={navigate} />
         {VIEW_KEYS.filter((v) => v === view || keptAlive.has(v)).map((v) => (
           <div key={v} className={v === view ? '' : 'hidden'}>
             <Suspense
