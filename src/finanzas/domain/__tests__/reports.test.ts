@@ -3,6 +3,7 @@ import type { ResultLine } from '../categories';
 import type { JournalEntry, JournalLineDraft } from '../journal';
 import type { Obligation } from '../obligations';
 import {
+  computeDailyStatus,
   computeIncomeStatement,
   isOverdue,
   obligationAmount,
@@ -11,6 +12,9 @@ import {
   summarizeByStatus,
 } from '../reports';
 import type { UserId } from '../types';
+import type { IncomeRecord } from '../incomes';
+import type { CommissionRecord } from '../commissions';
+import type { DailyClosing } from '../closings';
 
 const userId = 'user-1' as UserId;
 
@@ -195,5 +199,78 @@ describe('computeIncomeStatement', () => {
     const statement = computeIncomeStatement([], resultLines);
     expect(statement.lines).toHaveLength(0);
     expect(statement.netResultMinor).toBe(0n);
+  });
+});
+
+describe('computeDailyStatus', () => {
+  function makeIncome(effectiveDate: string, status: IncomeRecord['status'], total: string): IncomeRecord {
+    return {
+      id: `inc-${effectiveDate}-${status}`,
+      effectiveDate,
+      serviceAmount: { amount: total, currency: 'ARS' },
+      productAmount: { amount: '0.00', currency: 'ARS' },
+      status,
+      periodId: 'period-1',
+      adjustmentNote: null,
+      idempotencyKey: `inc-${effectiveDate}-${status}`,
+      source: 'REAL',
+      createdBy: userId,
+      createdAt: '2026-10-13T00:00:00.000Z',
+    };
+  }
+
+  function makeCommission(effectiveDate: string, status: CommissionRecord['status'], amount: string): CommissionRecord {
+    return {
+      id: `c-${effectiveDate}-${status}`,
+      barberId: 'b-1',
+      effectiveDate,
+      amount: { amount, currency: 'ARS' },
+      periodId: 'period-1',
+      status,
+      idempotencyKey: `c-${effectiveDate}-${status}`,
+      createdBy: userId,
+      createdAt: '2026-10-13T00:00:00.000Z',
+    };
+  }
+
+  function makeClosing(closingDate: string): DailyClosing {
+    return {
+      id: `cl-${closingDate}`,
+      accountId: 'acc-1',
+      closingDate,
+      realBalance: { amount: '100.00', currency: 'ARS' },
+      status: 'CONFIRMADO',
+      createdBy: userId,
+      createdAt: '2026-10-13T00:00:00.000Z',
+    };
+  }
+
+  it('suma solo CONFIRMADO de hoy y devuelve el cierre mas reciente', () => {
+    const status = computeDailyStatus(
+      [
+        makeIncome('2026-10-13', 'CONFIRMADO', '100.00'),
+        makeIncome('2026-10-13', 'CONFIRMADO', '50.00'),
+        makeIncome('2026-10-12', 'CONFIRMADO', '999.00'),
+        makeIncome('2026-10-13', 'REVERTIDO', '200.00'),
+      ],
+      [
+        makeCommission('2026-10-13', 'CONFIRMADO', '30.00'),
+        makeCommission('2026-10-13', 'REVERTIDO', '100.00'),
+      ],
+      [makeClosing('2026-10-10'), makeClosing('2026-10-12')],
+      '2026-10-13',
+      'ARS'
+    );
+
+    expect(status.incomeToday.amount).toBe('150.00');
+    expect(status.commissionsToday.amount).toBe('30.00');
+    expect(status.lastClosingDate).toBe('2026-10-12');
+  });
+
+  it('sin datos devuelve 0.00 y sin cierre', () => {
+    const status = computeDailyStatus([], [], [], '2026-10-13', 'ARS');
+    expect(status.incomeToday.amount).toBe('0.00');
+    expect(status.commissionsToday.amount).toBe('0.00');
+    expect(status.lastClosingDate).toBeNull();
   });
 });

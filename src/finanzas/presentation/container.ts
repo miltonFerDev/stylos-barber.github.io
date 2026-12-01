@@ -91,6 +91,9 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
   const audit = new SupabaseAuditRecorder(supabase);
   const movements = new SupabaseAccountMovementRepository(supabase);
   const applicationsRepo = new SupabasePaymentApplicationRepository(supabase);
+  const incomesRepo = new SupabaseIncomeRecordRepository(supabase);
+  const commissionsRepo = new SupabaseCommissionRepository(supabase);
+  const closingsRepo = new SupabaseDailyClosingRepository(supabase);
 
   const reports = new ReportsService({
     masters,
@@ -99,6 +102,9 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     applications: applicationsRepo,
     auditHistory: new SupabaseAuditQueryRepository(supabase),
     journalEntries: new SupabaseJournalEntryQueryRepository(supabase),
+    incomes: incomesRepo,
+    commissions: commissionsRepo,
+    closings: closingsRepo,
     authorize,
   });
 
@@ -144,7 +150,6 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     createId: () => crypto.randomUUID(),
   });
 
-  const closingsRepo = new SupabaseDailyClosingRepository(supabase);
   const reconciliationsRepo = new SupabaseReconciliationRepository(supabase);
 
   const closings = new ClosingsService({
@@ -234,7 +239,6 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     createId: () => crypto.randomUUID(),
   });
 
-  const incomesRepo = new SupabaseIncomeRecordRepository(supabase);
   const incomes = new IncomesService({
     incomes: incomesRepo,
     distributions: new SupabaseIncomeDistributionRepository(supabase),
@@ -249,7 +253,6 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     incomeLedgerAccounts: { servicios: '4.1', productos: '4.2' },
   });
 
-  const commissionsRepo = new SupabaseCommissionRepository(supabase);
   const commissions = new CommissionsService({
     commissions: commissionsRepo,
     movements,

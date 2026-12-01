@@ -7,9 +7,15 @@ import type { ResultLine } from '../../domain/categories';
 import type { JournalEntry } from '../../domain/journal';
 import type { Obligation } from '../../domain/obligations';
 import type { PaymentApplication } from '../../domain/payments';
+import type { IncomeRecord } from '../../domain/incomes';
+import type { CommissionRecord } from '../../domain/commissions';
+import type { DailyClosing } from '../../domain/closings';
 import type { MasterRepository } from '../master-data-service';
 import type { ObligationRepository } from '../obligations-service';
 import type { PaymentApplicationRepository } from '../payments-service';
+import type { IncomeRecordRepository } from '../incomes-service';
+import type { CommissionRepository } from '../commissions-service';
+import type { DailyClosingRepository } from '../closings-service';
 import type { Authorizer } from '../permission-service';
 import type { CommandContext, UserId } from '../../domain/types';
 
@@ -266,6 +272,169 @@ function createService(options: { authorize?: Authorizer } = {}) {
 
   const authorize: Authorizer = options.authorize ?? (async () => ({ ok: true, value: undefined }));
 
+  const incomeRecords: IncomeRecord[] = [
+    {
+      id: 'inc-1',
+      effectiveDate: '2026-10-13',
+      serviceAmount: { amount: '100.00', currency: 'ARS' },
+      productAmount: { amount: '50.00', currency: 'ARS' },
+      status: 'CONFIRMADO',
+      periodId: 'period-1',
+      adjustmentNote: null,
+      idempotencyKey: 'inc-1',
+      source: 'REAL',
+      createdBy: userId,
+      createdAt: ctx.now,
+    },
+    {
+      id: 'inc-2',
+      effectiveDate: '2026-10-12',
+      serviceAmount: { amount: '999.00', currency: 'ARS' },
+      productAmount: { amount: '0.00', currency: 'ARS' },
+      status: 'CONFIRMADO',
+      periodId: 'period-1',
+      adjustmentNote: null,
+      idempotencyKey: 'inc-2',
+      source: 'REAL',
+      createdBy: userId,
+      createdAt: ctx.now,
+    },
+    {
+      id: 'inc-3',
+      effectiveDate: '2026-10-13',
+      serviceAmount: { amount: '200.00', currency: 'ARS' },
+      productAmount: { amount: '0.00', currency: 'ARS' },
+      status: 'REVERTIDO',
+      periodId: 'period-1',
+      adjustmentNote: null,
+      idempotencyKey: 'inc-3',
+      source: 'REAL',
+      createdBy: userId,
+      createdAt: ctx.now,
+    },
+  ];
+
+  const incomeRepo: IncomeRecordRepository = {
+    async findByIdempotencyKey() {
+      return null;
+    },
+    async findById(id) {
+      return incomeRecords.find((r) => r.id === id) ?? null;
+    },
+    async findAll() {
+      return incomeRecords;
+    },
+    async save(record) {
+      return record;
+    },
+    async update(record) {
+      return record;
+    },
+  };
+
+  const commissionRecords: CommissionRecord[] = [
+    {
+      id: 'c-1',
+      barberId: 'b-1',
+      effectiveDate: '2026-10-13',
+      amount: { amount: '30.00', currency: 'ARS' },
+      periodId: 'period-1',
+      status: 'CONFIRMADO',
+      idempotencyKey: 'c-1',
+      createdBy: userId,
+      createdAt: ctx.now,
+    },
+    {
+      id: 'c-2',
+      barberId: 'b-2',
+      effectiveDate: '2026-10-13',
+      amount: { amount: '100.00', currency: 'ARS' },
+      periodId: 'period-1',
+      status: 'REVERTIDO',
+      idempotencyKey: 'c-2',
+      createdBy: userId,
+      createdAt: ctx.now,
+    },
+  ];
+
+  const commissionRepo: CommissionRepository = {
+    async findRecordsByBarber() {
+      return [];
+    },
+    async findPaymentsByBarber() {
+      return [];
+    },
+    async findRecordByIdempotencyKey() {
+      return null;
+    },
+    async findPaymentByIdempotencyKey() {
+      return null;
+    },
+    async findRecordById() {
+      return null;
+    },
+    async findPaymentById() {
+      return null;
+    },
+    async findAllRecords() {
+      return commissionRecords;
+    },
+    async findAllPayments() {
+      return [];
+    },
+    async findPaymentDistributions() {
+      return [];
+    },
+    async saveRecord(record) {
+      return record;
+    },
+    async savePayment(payment) {
+      return payment;
+    },
+    async saveDistribution(distribution) {
+      return distribution;
+    },
+    async updateRecord(record) {
+      return record;
+    },
+    async updatePayment(payment) {
+      return payment;
+    },
+  };
+
+  const closings: DailyClosing[] = [
+    {
+      id: 'cl-1',
+      accountId: 'acc-1',
+      closingDate: '2026-10-10',
+      realBalance: { amount: '100.00', currency: 'ARS' },
+      status: 'CONFIRMADO',
+      createdBy: userId,
+      createdAt: ctx.now,
+    },
+    {
+      id: 'cl-2',
+      accountId: 'acc-1',
+      closingDate: '2026-10-12',
+      realBalance: { amount: '150.00', currency: 'ARS' },
+      status: 'CONFIRMADO',
+      createdBy: userId,
+      createdAt: ctx.now,
+    },
+  ];
+
+  const closingsRepo: DailyClosingRepository = {
+    async findByAccountAndDate() {
+      return null;
+    },
+    async findAll() {
+      return closings;
+    },
+    async save(closing) {
+      return closing;
+    },
+  };
+
   const service = new ReportsService({
     masters,
     movements,
@@ -273,6 +442,9 @@ function createService(options: { authorize?: Authorizer } = {}) {
     applications: applicationsRepo,
     auditHistory,
     journalEntries: journalEntriesRepo,
+    incomes: incomeRepo,
+    commissions: commissionRepo,
+    closings: closingsRepo,
     authorize,
   });
 
@@ -425,6 +597,34 @@ describe('ReportsService.libroDiario', () => {
     const { service } = createService({ authorize: denied });
 
     const result = await service.libroDiario(ctx);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('PERMISSION_DENIED');
+  });
+});
+
+describe('ReportsService.dailyStatus', () => {
+  it('suma solo CONFIRMADO de hoy y el cierre mas reciente', async () => {
+    const { service } = createService();
+
+    const result = await service.dailyStatus(ctx);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    // today = 2026-10-13 (ctx.now). inc-1 (150) cuenta, inc-2 (otra fecha) e inc-3 (REVERTIDO) no.
+    expect(result.value.incomeToday.amount).toBe('150.00');
+    // c-1 (30) cuenta, c-2 (REVERTIDO) no.
+    expect(result.value.commissionsToday.amount).toBe('30.00');
+    expect(result.value.lastClosingDate).toBe('2026-10-12');
+  });
+
+  it('rechaza sin permiso', async () => {
+    const denied: Authorizer = async () => ({
+      ok: false,
+      error: { code: 'PERMISSION_DENIED', message: 'Sin permiso.', recoverable: false },
+    });
+    const { service } = createService({ authorize: denied });
+
+    const result = await service.dailyStatus(ctx);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('PERMISSION_DENIED');
   });

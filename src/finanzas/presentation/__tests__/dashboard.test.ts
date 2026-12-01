@@ -29,12 +29,19 @@ const okObligations = {
   currency: 'ARS',
 };
 
+const okDailyStatus = {
+  incomeToday: { amount: '0.00', currency: 'ARS' },
+  commissionsToday: { amount: '0.00', currency: 'ARS' },
+  lastClosingDate: null,
+};
+
 function fakeContainer(userId: string | null, availabilityResult: any = { ok: true, value: okAvailability }): FinanzasContainer {
   return {
     supabase: fakeSupabase(userId),
     reports: {
       availabilityReport: async () => availabilityResult,
       obligationsReport: async () => ({ ok: true, value: okObligations }),
+      dailyStatus: async () => ({ ok: true, value: okDailyStatus }),
     },
   } as unknown as FinanzasContainer;
 }
@@ -52,6 +59,7 @@ describe('handleDashboard', () => {
     const body = await res.json();
     expect(body.availability).toBeDefined();
     expect(body.obligations).toBeDefined();
+    expect(body.dailyStatus).toBeDefined();
   });
 
   it('devuelve 403 cuando el reporte deniega permiso', async () => {

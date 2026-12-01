@@ -6,16 +6,21 @@ import type { JournalEntry } from '../domain/journal';
 import type { AccountKind, AccountOwnership } from '../domain/masters';
 import type { ObligationPriority, ObligationStatus } from '../domain/obligations';
 import {
+  computeDailyStatus,
   computeIncomeStatement,
   isOverdue,
   obligationAmount,
   overdueSummary,
   pendingObligationsTotal,
   summarizeByStatus,
+  type DailyStatus,
   type IncomeStatementTotals,
   type ObligationBucket,
 } from '../domain/reports';
 import { exigibleOf, moneyToMinor } from '../domain/payments';
+import type { DailyClosingRepository } from './closings-service';
+import type { CommissionRepository } from './commissions-service';
+import type { IncomeRecordRepository } from './incomes-service';
 import type { MasterRepository } from './master-data-service';
 import type { ObligationRepository } from './obligations-service';
 import type { PaymentApplicationRepository } from './payments-service';
@@ -110,6 +115,9 @@ export type ReportsServiceDependencies = {
   applications: PaymentApplicationRepository;
   auditHistory: AuditQueryRepository;
   journalEntries: JournalEntryQueryRepository;
+  incomes: IncomeRecordRepository;
+  commissions: CommissionRepository;
+  closings: DailyClosingRepository;
   authorize: Authorizer;
 };
 
@@ -189,6 +197,20 @@ export class ReportsService {
         currency: 'ARS',
       },
     };
+  }
+
+  async dailyStatus(ctx: CommandContext): Promise<Result<DailyStatus>> {
+    const authorized = await this.dependencies.authorize(ctx, 'VIEW_BALANCES');
+    if (!authorized.ok) return authorized;
+
+    const [incomes, commissions, closings] = await Promise.all([
+      this.dependencies.incomes.findAll(),
+      this.dependencies.commissions.findAllRecords(),
+      this.dependencies.closings.findAll(),
+    ]);
+
+    const today = ctx.now.slice(0, 10);
+    return { ok: true, value: computeDailyStatus(incomes, commissions, closings, today, 'ARS') };
   }
 
   async payableObligations(ctx: CommandContext): Promise<Result<PayableObligationsReport>> {

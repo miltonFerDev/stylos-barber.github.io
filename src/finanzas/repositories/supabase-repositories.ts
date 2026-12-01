@@ -319,6 +319,14 @@ export class SupabaseDailyClosingRepository implements DailyClosingRepository {
     return data ? mapDailyClosing(data as DbRow) : null;
   }
 
+  async findAll() {
+    const { data } = await this.supabase
+      .from('daily_closings')
+      .select('*')
+      .order('closing_date', { ascending: false });
+    return (data ?? []).map((c) => mapDailyClosing(c as DbRow));
+  }
+
   async save(closing: ReturnType<typeof mapDailyClosing>) {
     await this.supabase.from('daily_closings').insert({
       id: closing.id,

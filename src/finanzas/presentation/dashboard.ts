@@ -17,15 +17,21 @@ export async function handleDashboard(container: FinanzasContainer, token: strin
 
     const ctx = commandContext(userId, crypto.randomUUID());
 
-    const [availability, obligations] = await Promise.all([
+    const [availability, obligations, dailyStatus] = await Promise.all([
       container.reports.availabilityReport(ctx),
       container.reports.obligationsReport(ctx),
+      container.reports.dailyStatus(ctx),
     ]);
 
     if (!availability.ok) return json(statusFor(availability.error.code), { error: availability.error.code });
     if (!obligations.ok) return json(statusFor(obligations.error.code), { error: obligations.error.code });
+    if (!dailyStatus.ok) return json(statusFor(dailyStatus.error.code), { error: dailyStatus.error.code });
 
-    return json(200, { availability: availability.value, obligations: obligations.value });
+    return json(200, {
+      availability: availability.value,
+      obligations: obligations.value,
+      dailyStatus: dailyStatus.value,
+    });
   } catch (e) {
     return json(500, { error: 'INTERNAL', message: String((e as Error)?.message ?? e) });
   }

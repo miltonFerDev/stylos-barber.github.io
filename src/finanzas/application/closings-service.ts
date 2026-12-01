@@ -33,6 +33,7 @@ export type ResolveDifferenceCommand = {
 
 export type DailyClosingRepository = {
   findByAccountAndDate(accountId: string, closingDate: string): Promise<DailyClosing | null>;
+  findAll(): Promise<DailyClosing[]>;
   save(closing: DailyClosing): Promise<DailyClosing>;
 };
 

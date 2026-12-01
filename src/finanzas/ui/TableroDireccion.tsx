@@ -20,7 +20,20 @@ function formatDate(iso: string): string {
   });
 }
 
-type DashboardData = { availability: AvailabilityReport; obligations: ObligationsReport };
+type DashboardData = { availability: AvailabilityReport; obligations: ObligationsReport; dailyStatus: DailyStatus };
+
+type DailyStatus = {
+  incomeToday: Money;
+  commissionsToday: Money;
+  lastClosingDate: string | null;
+};
+
+// Formatea una fecha YYYY-MM-DD en hora local (new Date('YYYY-MM-DD') parsea en UTC y
+// en Argentina queda un día corrido).
+function formatClosingDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
+}
 
 export function TableroDireccion() {
   const { status, data } = useFinanzasFetch<DashboardData>('/api/finanzas/dashboard');
@@ -45,7 +58,7 @@ export function TableroDireccion() {
     return <div className="p-8 text-center text-finDanger">No se pudo cargar el tablero.</div>;
   }
 
-  const { availability, obligations } = data;
+  const { availability, obligations, dailyStatus } = data;
 
   const netAvailable: Money = {
     amount: (Number(availability.totalAvailable.amount) - Number(obligations.pendingTotal.amount)).toFixed(2),
@@ -58,6 +71,26 @@ export function TableroDireccion() {
         <h1 className="text-2xl font-bold text-finText">Tablero</h1>
         <p className="mt-1 text-base text-finMuted">Disponibilidad y obligaciones · <a href="/finanzas/ayuda" className="text-finAccent underline">Ver ayuda</a></p>
       </header>
+
+      <section className="mb-8">
+        <h2 className="mb-3 text-lg font-semibold text-finText">Hoy</h2>
+        <dl className="space-y-2 rounded-xl border border-finBorder bg-finSurface p-5">
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-base text-finMuted">Ingresos de hoy</dt>
+            <dd className="text-base font-semibold text-finText">{formatMoney(dailyStatus.incomeToday)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-base text-finMuted">Comisiones de hoy</dt>
+            <dd className="text-base font-semibold text-finText">{formatMoney(dailyStatus.commissionsToday)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-base text-finMuted">Último cierre</dt>
+            <dd className="text-base font-semibold text-finText">
+              {dailyStatus.lastClosingDate ? formatClosingDate(dailyStatus.lastClosingDate) : 'Sin cierres'}
+            </dd>
+          </div>
+        </dl>
+      </section>
 
       <section className="mb-8">
         <h2 className="mb-3 text-lg font-semibold text-finText">Disponibilidad</h2>

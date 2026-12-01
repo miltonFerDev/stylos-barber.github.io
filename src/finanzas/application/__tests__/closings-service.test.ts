@@ -94,6 +94,9 @@ function createService(options?: { movementsSeed?: AccountMovement[]; authorize?
     async findByAccountAndDate(accountId, closingDate) {
       return savedClosings.find(c => c.accountId === accountId && c.closingDate === closingDate) ?? null;
     },
+    async findAll() {
+      return savedClosings;
+    },
     async save(closing) {
       savedClosings.push(closing);
       return closing;

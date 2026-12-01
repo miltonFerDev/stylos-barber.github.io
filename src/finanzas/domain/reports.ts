@@ -3,7 +3,12 @@ import type { Obligation, ObligationStatus } from './obligations';
 import type { ResultLine } from './categories';
 import type { JournalEntry } from './journal';
 import type { ResultLineNature } from './masters';
-import type { Money } from './types';
+import type { Currency, Money } from './types';
+import { minorToMoney } from './closings';
+import type { DailyClosing } from './closings';
+import type { CommissionRecord } from './commissions';
+import { totalIncomeMinor } from './incomes';
+import type { IncomeRecord } from './incomes';
 
 export const REPORTABLE_OBLIGATION_STATUSES: readonly ObligationStatus[] = [
   'PENDIENTE',
@@ -52,6 +57,43 @@ export function pendingObligationsTotal(obligations: Obligation[]): bigint {
   return obligations
     .filter((o) => REPORTABLE_OBLIGATION_STATUSES.includes(o.status))
     .reduce((sum, o) => sum + toMinor(obligationAmount(o)), 0n);
+}
+
+export type DailyStatus = {
+  incomeToday: Money;
+  commissionsToday: Money;
+  lastClosingDate: string | null;
+};
+
+/**
+ * Resumen informativo del día: no juzga si falta algo, solo suma hechos.
+ * `today` es la fecha en formato YYYY-MM-DD. Solo cuenta registros CONFIRMADO.
+ */
+export function computeDailyStatus(
+  incomes: IncomeRecord[],
+  commissions: CommissionRecord[],
+  closings: DailyClosing[],
+  today: string,
+  currency: Currency
+): DailyStatus {
+  const incomeMinor = incomes
+    .filter((i) => i.status === 'CONFIRMADO' && i.effectiveDate === today)
+    .reduce((sum, i) => sum + totalIncomeMinor(i.serviceAmount, i.productAmount), 0n);
+
+  const commissionsMinor = commissions
+    .filter((c) => c.status === 'CONFIRMADO' && c.effectiveDate === today)
+    .reduce((sum, c) => sum + toMinor(c.amount), 0n);
+
+  const lastClosingDate = closings.reduce<string | null>(
+    (max, c) => (max === null || c.closingDate > max ? c.closingDate : max),
+    null
+  );
+
+  return {
+    incomeToday: minorToMoney(incomeMinor, currency),
+    commissionsToday: minorToMoney(commissionsMinor, currency),
+    lastClosingDate,
+  };
 }
 
 export type IncomeStatementLine = {
