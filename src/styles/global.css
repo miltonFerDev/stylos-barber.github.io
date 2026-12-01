@@ -62,3 +62,55 @@ html, body {
     opacity: 1 !important;
   }
 }
+
+/* =====================================================
+   Finanzas — tipografía con proporción áurea (φ ≈ 1.618)
+   Scope: `.fin-root` (solo la mini-app de Finanzas).
+
+   Interlineado:
+     · cuerpo (text-base) ……… 1.618  (φ)
+     · secundario (text-sm) … 1.4    (más compacto)
+     · título de sección …… 1.45
+     · título de página (h1/h2) · 1.2 (ajustado)
+   Escala tipográfica (base 16px):
+     · título de página ……… 1.625rem = 26px  (16 × φ)
+     · display (saldos) …… 2.625rem = 42px  (16 × φ²)
+   ===================================================== */
+.fin-root .text-base {
+  line-height: 1.618;
+}
+
+.fin-root .text-sm {
+  line-height: 1.4;
+}
+
+.fin-root .text-lg {
+  line-height: 1.45;
+}
+
+.fin-root h1,
+.fin-root h2 {
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.fin-root .text-2xl {
+  font-size: 1.625rem; /* 26px = 16 × φ */
+  line-height: 1.2;
+}
+
+.fin-root .text-4xl {
+  font-size: 2.625rem; /* 42px = 16 × φ² */
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+/* Ritmo vertical: múltiplos de la línea áurea (26px = 16 × φ) */
+.fin-root .mb-6 {
+  margin-bottom: 1.625rem; /* 26px = 1 línea */
+}
+
+.fin-root .py-8 {
+  padding-top: 2.625rem;    /* 42px = φ × línea */
+  padding-bottom: 2.625rem;
+}
