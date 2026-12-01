@@ -36,10 +36,40 @@ const LibroDiario = lazy(() =>
   import('./LibroDiario').then((m) => ({ default: m.LibroDiario }))
 );
 
+const VIEW_KEYS: FinanzasView[] = [
+  'tablero',
+  'agenda',
+  'nueva',
+  'pagar',
+  'ingresos',
+  'transferencias',
+  'comisiones',
+  'cierre',
+  'fondos',
+  'inversiones',
+  'libro',
+];
+
+// Convierte location.hash (#ingresos o #/ingresos) en una vista válida.
+function viewFromHash(): FinanzasView {
+  const key = window.location.hash.replace(/^#\/?/, '');
+  return (VIEW_KEYS as string[]).includes(key) ? (key as FinanzasView) : 'tablero';
+}
+
 export function FinanzasShell() {
-  const [view, setView] = useState<FinanzasView>('tablero');
+  const [view, setView] = useState<FinanzasView>(viewFromHash);
   // null = verificando sesión; boolean = autenticado o no
   const [session, setSession] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const onHash = () => setView(viewFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  function navigate(v: FinanzasView) {
+    window.location.hash = v;
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -66,7 +96,7 @@ export function FinanzasShell() {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <FinanzasNav view={view} onChange={setView} />
+      <FinanzasNav view={view} onChange={navigate} />
       <main className="min-w-0 flex-1">
         <Suspense fallback={<div className="p-8 text-center text-finMuted">Cargando…</div>}>
           {view === 'tablero' ? (

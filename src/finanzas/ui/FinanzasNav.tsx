@@ -29,6 +29,15 @@ export const ITEMS: { view: FinanzasView; label: string }[] = [
   { view: 'libro', label: 'Libro diario' },
 ];
 
+// Agrupación por uso, ordenada por el flujo real del día (ver guia-de-uso §2.3).
+const GROUPS: { title: string; views: FinanzasView[] }[] = [
+  { title: 'Operación del día', views: ['ingresos', 'comisiones', 'pagar', 'cierre'] },
+  { title: 'Consultas', views: ['tablero', 'agenda', 'libro'] },
+  { title: 'Administración', views: ['nueva', 'transferencias', 'fondos', 'inversiones'] },
+];
+
+const LABELS = new Map(ITEMS.map((item) => [item.view, item.label]));
+
 function NavItem({
   label,
   active,
@@ -87,13 +96,20 @@ export function FinanzasNav({ view, onChange }: { view: FinanzasView; onChange: 
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const items = ITEMS.map((item) => (
-    <NavItem
-      key={item.view}
-      label={item.label}
-      active={view === item.view}
-      onClick={() => onChange(item.view)}
-    />
+  const items = GROUPS.map((group) => (
+    <div key={group.title}>
+      <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-finMuted">
+        {group.title}
+      </p>
+      {group.views.map((v) => (
+        <NavItem
+          key={v}
+          label={LABELS.get(v) ?? v}
+          active={view === v}
+          onClick={() => onChange(v)}
+        />
+      ))}
+    </div>
   ));
 
   const footer = (
