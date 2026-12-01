@@ -1007,6 +1007,35 @@ export class SupabaseForecastSettingsRepository implements ForecastSettingsRepos
   }
 }
 
+export type AppSettingsRepository = {
+  isInitialized(): Promise<boolean>;
+  markInitialized(): Promise<void>;
+};
+
+export class SupabaseAppSettingsRepository implements AppSettingsRepository {
+  constructor(private readonly supabase: SupabaseClient) {}
+
+  async isInitialized() {
+    const { data } = await this.supabase
+      .from('settings_parameters')
+      .select('value')
+      .eq('key', 'app_initialized')
+      .is('valid_to', null)
+      .order('valid_from', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return (data as { value?: unknown } | null)?.value === 'true';
+  }
+
+  async markInitialized() {
+    await this.supabase.from('settings_parameters').insert({
+      key: 'app_initialized',
+      value: 'true',
+      valid_from: new Date().toISOString().slice(0, 10),
+    });
+  }
+}
+
 // =====================================================
 // Adjuntos (metadatos; storage en E8d)
 // =====================================================

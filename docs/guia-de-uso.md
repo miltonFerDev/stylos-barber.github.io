@@ -19,8 +19,10 @@ Cómo operar cada parte de la app, en lenguaje simple. Para la documentación t�
 ### 2.1 Entrar y salir
 
 - Se entra con **email y contraseña** (los usuarios los da de alta el dueño, no hay auto-registro).
+- **Primera vez**: al entrar te pide la **configuración inicial** — cargá cuánta plata hay hoy en cada cuenta (efectivo, banco, billeteras) y "Guardar y empezar". Las obligaciones existentes se agregan después desde "Nueva obligación".
 - La sesión **queda abierta** aunque cierres el navegador (dura ~30 días o hasta que toques **Salir**).
 - Se puede **instalar como app** en el celular o la compu (ver §2.5).
+- **Reiniciar registros** (menú, al pie): borra toda la operación y vuelve a configuración inicial. Solo el dueño puede; pide escribir "reiniciar" para confirmar.
 
 ### 2.2 Vocabulario (antes de empezar)
 

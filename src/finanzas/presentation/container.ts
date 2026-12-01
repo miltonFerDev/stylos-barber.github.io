@@ -12,6 +12,7 @@ import { InvestmentsService, type InvestmentRepository } from '../application/in
 import type { CapexConfig } from '../domain/depreciation';
 import type { MasterRepository } from '../application/master-data-service';
 import { ObligationsService } from '../application/obligations-service';
+import { OpeningService } from '../application/opening-service';
 import { PaymentsService, type PaymentRepository } from '../application/payments-service';
 import { PermissionService, type Authorizer, type RoleRepository } from '../application/permission-service';
 import { ReportsService } from '../application/reports-service';
@@ -44,6 +45,8 @@ import {
   SupabaseIncomeRecordRepository,
   SupabaseIncomeDistributionRepository,
   SupabaseCommissionRepository,
+  SupabaseAppSettingsRepository,
+  type AppSettingsRepository,
 } from '../repositories/supabase-repositories';
 
 export type FinanzasContainer = {
@@ -70,6 +73,8 @@ export type FinanzasContainer = {
   incomesRepo: IncomeRecordRepository;
   commissions: CommissionsService;
   commissionsRepo: CommissionRepository;
+  opening: OpeningService;
+  appSettings: AppSettingsRepository;
   masters: MasterRepository;
   periods: AccountingPeriodRepository;
 };
@@ -266,6 +271,19 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     commissionLedgerAccounts: { expense: '5.1', payable: '2.1.1' },
   });
 
+  const appSettings = new SupabaseAppSettingsRepository(supabase);
+
+  const opening = new OpeningService({
+    masters,
+    movements,
+    periods,
+    journal,
+    authorize,
+    createId: () => crypto.randomUUID(),
+    capitalLedgerAccountId: '3.1',
+    markInitialized: () => appSettings.markInitialized(),
+  });
+
   return {
     supabase,
     roles,
@@ -290,6 +308,8 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     incomesRepo,
     commissions,
     commissionsRepo,
+    opening,
+    appSettings,
     masters,
     periods,
   };

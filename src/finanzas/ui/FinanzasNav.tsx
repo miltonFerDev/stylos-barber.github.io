@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { finanzasSupabase } from '../presentation/client';
+import { ReiniciarRegistros } from './ReiniciarRegistros';
 
 export type FinanzasView =
   | 'tablero'
@@ -127,6 +128,7 @@ export function FinanzasNav({ view, onChange }: { view: FinanzasView; onChange: 
       >
         Salir
       </button>
+      <ReiniciarRegistros />
     </>
   );
 

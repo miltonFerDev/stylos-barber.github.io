@@ -4,6 +4,7 @@ import { FinanzasNav, type FinanzasView } from './FinanzasNav';
 import { Login } from './Login';
 import { TableroDireccion } from './TableroDireccion';
 import { FlujoDelDia } from './FlujoDelDia';
+import { ConfiguracionInicial } from './ConfiguracionInicial';
 import { ReportarProblema } from './ReportarProblema';
 
 const AgendaTesorería = lazy(() =>
@@ -102,6 +103,8 @@ export function FinanzasShell() {
   const [view, setView] = useState<FinanzasView>(viewFromHash);
   // null = verificando sesión; boolean = autenticado o no
   const [session, setSession] = useState<boolean | null>(null);
+  // false mientras no esté configurada la app (saldos iniciales).
+  const [initialized, setInitialized] = useState(false);
   // Vistas con borrador ya visitadas: se mantienen montadas (ocultas) al salir.
   const [keptAlive, setKeptAlive] = useState<Set<FinanzasView>>(() => new Set());
 
@@ -142,6 +145,10 @@ export function FinanzasShell() {
   }
   if (session === false) {
     return <Login />;
+  }
+
+  if (!initialized) {
+    return <ConfiguracionInicial onDone={() => setInitialized(true)} />;
   }
 
   return (
