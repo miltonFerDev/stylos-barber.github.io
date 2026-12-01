@@ -16,11 +16,13 @@ El menú de `/finanzas` es una lista plana de 11 pantallas ordenadas por entidad
 
 ## 3. Alcance incluido / excluido
 
-**Incluido:** agrupar/reordenar el nav (sidebar escritorio + drawer móvil), hash routing en `FinanzasShell`.
+**Incluido:**
+- Agrupar/reordenar el nav (sidebar escritorio + drawer móvil).
+- Hash routing en `FinanzasShell` (atrás / refresh / deep-link).
+- **Keep-alive** de las pantallas con borrador (Ingresos, Comisiones, Pagar, Cierre, Fondos, Inversiones, Transferencias, Nueva obligación): se mantienen montadas al salir para no perder lo cargado. Las de solo lectura (Tablero, Agenda, Libro diario) se remontan en cada visita para mostrar datos frescos.
 
 **Excluido (diferido):**
-- **Keep-alive** de pantallas (no perder un form a medio cargar al cambiar de vista). Requiere re-fetch al reactivar para no mostrar saldos viejos (app de dinero) — se evalúa aparte.
-- **Checklist "qué falta hoy"** en el Tablero. Requiere backend (señal de "devengué comisiones hoy" y "hice cierre hoy").
+- **Checklist "qué falta hoy"** en el Tablero. Requiere backend (señal de "devengué comisiones hoy" y "hice cierre hoy") + una decisión de negocio (qué cuenta como "pendiente" cuando no hay barberos trabajando o no se cierra todos los días).
 - **Flujo "Cerrar el día"** encadenado (wizard).
 
 ## 4. Archivos
@@ -28,7 +30,7 @@ El menú de `/finanzas` es una lista plana de 11 pantallas ordenadas por entidad
 | Archivo | Cambio |
 |---|---|
 | `src/finanzas/ui/FinanzasNav.tsx` | Agregar `GROUPS` (3 secciones). Renderizar grupos en sidebar y drawer. Mantener `ITEMS` exportado (lo usa `ReportarProblema`). |
-| `src/finanzas/ui/FinanzasShell.tsx` | Navegación por hash: leer `location.hash` al montar, escuchar `hashchange`, escribir hash al navegar. |
+| `src/finanzas/ui/FinanzasShell.tsx` | Navegación por hash + keep-alive de vistas con borrador (`.filter` sobre `VIEW_KEYS` con `hidden`). |
 
 ## 5. Criterios de aceptación
 
@@ -36,6 +38,7 @@ El menú de `/finanzas` es una lista plana de 11 pantallas ordenadas por entidad
 - Clic en una pantalla cambia el hash (`#ingresos`, …) y renderiza esa vista.
 - Botón "atrás" del navegador vuelve a la pantalla anterior; refresh conserva la pantalla actual.
 - Cargar `#cierre` directamente abre la pantalla Cierre; hash inválido o vacío cae a Tablero.
+- Al salir de una pantalla de carga (p. ej. Ingresos a medio completar) y volver, el borrador se conserva. Volver a Tablero/Agenda/Libro siempre muestra datos frescos.
 - "¿Algo no funciona?" (`ReportarProblema`) sigue mostrando la etiqueta correcta de la vista actual.
 - `npm run typecheck` y `npm run build` pasan.
 

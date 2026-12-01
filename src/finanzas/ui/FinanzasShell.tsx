@@ -56,10 +56,59 @@ function viewFromHash(): FinanzasView {
   return (VIEW_KEYS as string[]).includes(key) ? (key as FinanzasView) : 'tablero';
 }
 
+// Pantallas con estado de borrador: se mantienen montadas al navegar para no
+// perder lo que se estaba cargando. Las de solo lectura (tablero/agenda/libro)
+// se remontan en cada visita para mostrar datos frescos.
+const KEEP_ALIVE_VIEWS: FinanzasView[] = [
+  'nueva',
+  'pagar',
+  'ingresos',
+  'transferencias',
+  'comisiones',
+  'cierre',
+  'fondos',
+  'inversiones',
+];
+
+function renderView(v: FinanzasView) {
+  switch (v) {
+    case 'tablero':
+      return <TableroDireccion />;
+    case 'agenda':
+      return <AgendaTesorería />;
+    case 'nueva':
+      return <AltaObligacion />;
+    case 'pagar':
+      return <RegistrarPago />;
+    case 'cierre':
+      return <Cierre />;
+    case 'fondos':
+      return <Fondos />;
+    case 'inversiones':
+      return <Inversiones />;
+    case 'transferencias':
+      return <Transferencias />;
+    case 'comisiones':
+      return <Comisiones />;
+    case 'libro':
+      return <LibroDiario />;
+    case 'ingresos':
+      return <Ingresos />;
+  }
+}
+
 export function FinanzasShell() {
   const [view, setView] = useState<FinanzasView>(viewFromHash);
   // null = verificando sesión; boolean = autenticado o no
   const [session, setSession] = useState<boolean | null>(null);
+  // Vistas con borrador ya visitadas: se mantienen montadas (ocultas) al salir.
+  const [keptAlive, setKeptAlive] = useState<Set<FinanzasView>>(() => new Set());
+
+  useEffect(() => {
+    if (KEEP_ALIVE_VIEWS.includes(view)) {
+      setKeptAlive((prev) => (prev.has(view) ? prev : new Set(prev).add(view)));
+    }
+  }, [view]);
 
   useEffect(() => {
     const onHash = () => setView(viewFromHash());
@@ -98,31 +147,15 @@ export function FinanzasShell() {
     <div className="flex min-h-screen flex-col md:flex-row">
       <FinanzasNav view={view} onChange={navigate} />
       <main className="min-w-0 flex-1">
-        <Suspense fallback={<div className="p-8 text-center text-finMuted">Cargando…</div>}>
-          {view === 'tablero' ? (
-            <TableroDireccion />
-          ) : view === 'agenda' ? (
-            <AgendaTesorería />
-          ) : view === 'nueva' ? (
-            <AltaObligacion />
-          ) : view === 'pagar' ? (
-            <RegistrarPago />
-          ) : view === 'cierre' ? (
-            <Cierre />
-          ) : view === 'fondos' ? (
-            <Fondos />
-          ) : view === 'inversiones' ? (
-            <Inversiones />
-          ) : view === 'transferencias' ? (
-            <Transferencias />
-          ) : view === 'comisiones' ? (
-            <Comisiones />
-          ) : view === 'libro' ? (
-            <LibroDiario />
-          ) : (
-            <Ingresos />
-          )}
-        </Suspense>
+        {VIEW_KEYS.filter((v) => v === view || keptAlive.has(v)).map((v) => (
+          <div key={v} className={v === view ? '' : 'hidden'}>
+            <Suspense
+              fallback={v === view ? <div className="p-8 text-center text-finMuted">Cargando…</div> : null}
+            >
+              {renderView(v)}
+            </Suspense>
+          </div>
+        ))}
       </main>
       <ReportarProblema view={view} />
     </div>
