@@ -115,9 +115,16 @@ export function TableroDireccion() {
               key={line.accountId}
               className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-finBorder bg-finSurface px-4 py-3"
             >
-              <span className="min-w-0 break-words text-base font-medium text-finText">
-                {line.name}
-              </span>
+              <div className="min-w-0">
+                <span className="block break-words text-base font-medium text-finText">
+                  {line.name}
+                </span>
+                {Number(line.reserved.amount) > 0 && (
+                  <span className="block text-sm text-finMuted">
+                    Apartado {formatMoney(line.reserved)}
+                  </span>
+                )}
+              </div>
               <span className={line.isAvailable ? 'text-finText' : 'text-finMuted'}>
                 {formatMoney(line.balance)}
               </span>

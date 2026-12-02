@@ -2,6 +2,7 @@ import type { AccountMovement, AccountMovementRepository } from '../domain/accou
 import type { AuditEvent } from '../domain/audit';
 import { minorToMoney, movementNet } from '../domain/closings';
 import { domainError } from '../domain/errors';
+import { activeReservedByAccount } from '../domain/reserve-funds';
 import type { JournalEntry } from '../domain/journal';
 import type { AccountKind, AccountOwnership } from '../domain/masters';
 import type { ObligationPriority, ObligationStatus } from '../domain/obligations';
@@ -24,6 +25,7 @@ import type { IncomeRecordRepository } from './incomes-service';
 import type { MasterRepository } from './master-data-service';
 import type { ObligationRepository } from './obligations-service';
 import type { PaymentApplicationRepository } from './payments-service';
+import type { ReserveFundRepository, ReserveFundMovementRepository } from './reserve-funds-service';
 import type { Authorizer } from './permission-service';
 import type { CommandContext, Currency, Money, Result } from '../domain/types';
 
@@ -44,6 +46,7 @@ export type AvailabilityLine = {
   ownership: AccountOwnership;
   currency: Currency;
   balance: Money;
+  reserved: Money;
   isAvailable: boolean;
 };
 
@@ -125,6 +128,8 @@ export type ReportsServiceDependencies = {
   commissions: CommissionRepository;
   closings: DailyClosingRepository;
   authorize: Authorizer;
+  funds?: ReserveFundRepository;
+  fundMovements?: ReserveFundMovementRepository;
 };
 
 export class ReportsService {
@@ -137,6 +142,16 @@ export class ReportsService {
     const accounts = await this.dependencies.masters.findAll('ACCOUNT');
     const accountIds = accounts.filter((m) => m.entityType === 'ACCOUNT').map((m) => m.id);
     const allMovements = accountIds.length > 0 ? await this.dependencies.movements.findByAccountIds(accountIds) : [];
+
+    // Apartados: saldo de los fondos de previsión ACTIVOS por cuenta.
+    let reservedByAccount = new Map<string, bigint>();
+    if (this.dependencies.funds && this.dependencies.fundMovements) {
+      const [funds, fundMovements] = await Promise.all([
+        this.dependencies.funds.findAll(),
+        this.dependencies.fundMovements.findAll(),
+      ]);
+      reservedByAccount = activeReservedByAccount(funds, fundMovements);
+    }
 
     const movementsByAccount = new Map<string, AccountMovement[]>();
     for (const movement of allMovements) {
@@ -153,6 +168,7 @@ export class ReportsService {
       if (master.entityType !== 'ACCOUNT') continue;
 
       const netMinor = movementNet(movementsByAccount.get(master.id) ?? []);
+      const reservedMinor = reservedByAccount.get(master.id) ?? 0n;
 
       currency = master.currency;
       lines.push({
@@ -161,12 +177,13 @@ export class ReportsService {
         kind: master.kind,
         ownership: master.ownership,
         currency: master.currency,
-        balance: minorToMoney(netMinor, master.currency),
+        balance: minorToMoney(netMinor - reservedMinor, master.currency),
+        reserved: minorToMoney(reservedMinor, master.currency),
         isAvailable: master.isAvailable,
       });
 
       if (master.ownership === 'PROPIA' && master.isAvailable) {
-        totalMinor += netMinor;
+        totalMinor += netMinor - reservedMinor;
       }
     }
 

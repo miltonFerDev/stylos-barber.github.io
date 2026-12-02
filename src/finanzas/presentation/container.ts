@@ -18,6 +18,7 @@ import { PeriodsService } from '../application/periods-service';
 import { PermissionService, type Authorizer, type RoleRepository } from '../application/permission-service';
 import { ReportsService } from '../application/reports-service';
 import { TransfersService, type TransferRepository } from '../application/transfers-service';
+import { ReserveFundsService, type ReserveFundRepository, type ReserveFundMovementRepository } from '../application/reserve-funds-service';
 import { createServerSupabaseClient } from '../repositories/supabase-server';
 import {
   SupabaseAccountMovementRepository,
@@ -44,6 +45,8 @@ import {
   SupabaseInvestmentEvaluationRepository,
   SupabaseRoleRepository,
   SupabaseTransferRepository,
+  SupabaseReserveFundRepository,
+  SupabaseReserveFundMovementRepository,
   SupabaseIncomeRecordRepository,
   SupabaseIncomeDistributionRepository,
   SupabaseCommissionRepository,
@@ -71,6 +74,9 @@ export type FinanzasContainer = {
   investmentsRepo: InvestmentRepository;
   transfers: TransfersService;
   transfersRepo: TransferRepository;
+  reserveFunds: ReserveFundsService;
+  reserveFundsRepo: ReserveFundRepository;
+  reserveFundMovementsRepo: ReserveFundMovementRepository;
   incomes: IncomesService;
   incomesRepo: IncomeRecordRepository;
   commissions: CommissionsService;
@@ -102,6 +108,8 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
   const incomesRepo = new SupabaseIncomeRecordRepository(supabase);
   const commissionsRepo = new SupabaseCommissionRepository(supabase);
   const closingsRepo = new SupabaseDailyClosingRepository(supabase);
+  const reserveFundsRepo = new SupabaseReserveFundRepository(supabase);
+  const reserveFundMovementsRepo = new SupabaseReserveFundMovementRepository(supabase);
 
   const reports = new ReportsService({
     masters,
@@ -113,6 +121,8 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     incomes: incomesRepo,
     commissions: commissionsRepo,
     closings: closingsRepo,
+    funds: reserveFundsRepo,
+    fundMovements: reserveFundMovementsRepo,
     authorize,
   });
 
@@ -156,6 +166,8 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     authorize,
     audit,
     createId: () => crypto.randomUUID(),
+    funds: reserveFundsRepo,
+    fundMovements: reserveFundMovementsRepo,
   });
 
   const reconciliationsRepo = new SupabaseReconciliationRepository(supabase);
@@ -247,6 +259,15 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     createId: () => crypto.randomUUID(),
   });
 
+  const reserveFunds = new ReserveFundsService({
+    funds: reserveFundsRepo,
+    movements: reserveFundMovementsRepo,
+    masters,
+    authorize,
+    audit,
+    createId: () => crypto.randomUUID(),
+  });
+
   const incomes = new IncomesService({
     incomes: incomesRepo,
     distributions: new SupabaseIncomeDistributionRepository(supabase),
@@ -313,6 +334,9 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     investmentsRepo,
     transfers,
     transfersRepo,
+    reserveFunds,
+    reserveFundsRepo,
+    reserveFundMovementsRepo,
     incomes,
     incomesRepo,
     commissions,

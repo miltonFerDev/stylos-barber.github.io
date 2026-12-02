@@ -70,7 +70,11 @@ export type DomainErrorCode =
   | 'INCOME_NOT_FOUND'
   | 'INVALID_INCOME_STATE'
   | 'COMMISSION_RECORD_NOT_FOUND'
-  | 'COMMISSION_PAYMENT_NOT_FOUND';
+  | 'COMMISSION_PAYMENT_NOT_FOUND'
+  | 'FUND_NOT_FOUND'
+  | 'FUND_NOT_EMPTY'
+  | 'INVALID_FUND_STATE'
+  | 'INSUFFICIENT_FUNDS';
 
 export type DomainError = {
   code: DomainErrorCode;

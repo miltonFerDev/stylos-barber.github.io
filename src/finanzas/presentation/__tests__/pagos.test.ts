@@ -53,6 +53,9 @@ function fakeContainer(userId: string | null, overrides: any = {}): FinanzasCont
     paymentsRepo: {
       findAll: async () => [],
     },
+    reserveFundsRepo: {
+      findAll: async () => [],
+    },
     ...overrides,
   } as unknown as FinanzasContainer;
 }

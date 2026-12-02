@@ -15,6 +15,7 @@ type PendientesPayload = {
   accounts: Account[];
   periods: { id: string; code: string }[];
   resultLines: { id: string; name: string }[];
+  funds: { id: string; name: string; accountId: string }[];
 };
 
 type Mode = 'aplicado' | 'egreso';
@@ -69,6 +70,7 @@ export function RegistrarPago() {
 
   const [mode, setMode] = useState<Mode>('aplicado');
   const [accountId, setAccountId] = useState('');
+  const [fundId, setFundId] = useState('');
   const [effectiveDate, setEffectiveDate] = useState(today());
   const [periodId, setPeriodId] = useState('');
   const [applied, setApplied] = useState<Record<string, string>>({});
@@ -188,6 +190,7 @@ export function RegistrarPago() {
         amount,
         currency: 'ARS',
         applications,
+        fundId: fundId || undefined,
         ...(isEgreso ? { concept: concept.trim(), resultLineId } : {}),
       }),
     });
@@ -275,7 +278,10 @@ export function RegistrarPago() {
           <select
             className={inputClass}
             value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
+            onChange={(e) => {
+              setAccountId(e.target.value);
+              setFundId('');
+            }}
             required
           >
             <option value="">Elegí…</option>
@@ -286,6 +292,27 @@ export function RegistrarPago() {
             ))}
           </select>
         </div>
+
+        {payload.funds.filter((f) => f.accountId === accountId).length > 0 && (
+          <div>
+            <label className="mb-1 block text-base font-medium text-finText">
+              Fondo (opcional)
+            </label>
+            <select className={inputClass} value={fundId} onChange={(e) => setFundId(e.target.value)}>
+              <option value="">Sin fondo (pagar del disponible)</option>
+              {payload.funds
+                .filter((f) => f.accountId === accountId)
+                .map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+            </select>
+            <p className="mt-1 text-sm text-finMuted">
+              Al pagar desde un fondo se descuenta de ahí; la plata sale de la cuenta igual.
+            </p>
+          </div>
+        )}
 
         {field('Fecha de pago', (
           <input

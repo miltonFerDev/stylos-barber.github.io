@@ -22,6 +22,9 @@ const Cierre = lazy(() =>
 const Fondos = lazy(() =>
   import('./Fondos').then((m) => ({ default: m.Fondos }))
 );
+const Apartados = lazy(() =>
+  import('./Apartados').then((m) => ({ default: m.Apartados }))
+);
 const Inversiones = lazy(() =>
   import('./Inversiones').then((m) => ({ default: m.Inversiones }))
 );
@@ -57,6 +60,7 @@ const VIEW_KEYS: FinanzasView[] = [
   'comisiones',
   'cierre',
   'fondos',
+  'apartados',
   'inversiones',
   'libro',
   'resultado',
@@ -81,6 +85,7 @@ const KEEP_ALIVE_VIEWS: FinanzasView[] = [
   'comisiones',
   'cierre',
   'fondos',
+  'apartados',
   'inversiones',
 ];
 
@@ -98,6 +103,8 @@ function renderView(v: FinanzasView) {
       return <Cierre />;
     case 'fondos':
       return <Fondos />;
+    case 'apartados':
+      return <Apartados />;
     case 'inversiones':
       return <Inversiones />;
     case 'transferencias':

@@ -39,11 +39,16 @@ export async function handlePendientes(container: FinanzasContainer, token: stri
     (m) => m.entityType === 'RESULT_LINE' && (m.nature === 'COSTO' || m.nature === 'GASTO')
   );
 
+  const funds = (await container.reserveFundsRepo.findAll())
+    .filter((f) => f.status === 'ACTIVO')
+    .map((f) => ({ id: f.id, name: f.name, accountId: f.accountId }));
+
   return json(200, {
     obligations: payable.value,
     accounts: payableAccounts,
     periods: periods.filter(isPeriodOpen),
     resultLines: expenseLines,
+    funds,
   });
 }
 
@@ -72,6 +77,7 @@ export async function handleRegisterPago(
     amount: toMoney(b.amount),
     concept: String(b.concept ?? ''),
     resultLineId: String(b.resultLineId ?? ''),
+    fundId: b.fundId ? String(b.fundId) : undefined,
     applications: (Array.isArray(b.applications) ? b.applications : []).map((app) => {
       const a = (app ?? {}) as Record<string, unknown>;
       return {

@@ -10,6 +10,7 @@ export type FinanzasView =
   | 'pagar'
   | 'cierre'
   | 'fondos'
+  | 'apartados'
   | 'inversiones'
   | 'transferencias'
   | 'ingresos'
@@ -29,6 +30,7 @@ export const ITEMS: { view: FinanzasView; label: string }[] = [
   { view: 'comisiones', label: 'Comisiones' },
   { view: 'cierre', label: 'Cierre' },
   { view: 'fondos', label: 'Fondos' },
+  { view: 'apartados', label: 'Apartados' },
   { view: 'inversiones', label: 'Inversiones' },
   { view: 'libro', label: 'Libro diario' },
   { view: 'resultado', label: 'Resultado' },
@@ -40,7 +42,7 @@ export const ITEMS: { view: FinanzasView; label: string }[] = [
 const GROUPS: { title: string; views: FinanzasView[] }[] = [
   { title: 'Operación del día', views: ['ingresos', 'comisiones', 'pagar', 'cierre'] },
   { title: 'Consultas', views: ['tablero', 'agenda', 'libro', 'resultado', 'auditoria'] },
-  { title: 'Administración', views: ['nueva', 'transferencias', 'fondos', 'inversiones', 'periodos'] },
+  { title: 'Administración', views: ['nueva', 'transferencias', 'fondos', 'apartados', 'inversiones', 'periodos'] },
 ];
 
 const LABELS = new Map(ITEMS.map((item) => [item.view, item.label]));

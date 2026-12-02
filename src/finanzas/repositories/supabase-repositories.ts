@@ -10,6 +10,7 @@ import type { JournalEntry, JournalLineDraft } from '../domain/journal';
 import type { Obligation } from '../domain/obligations';
 import type { Payment, PaymentApplication } from '../domain/payments';
 import type { Transfer } from '../domain/transfers';
+import type { ReserveFund, ReserveFundMovement } from '../domain/reserve-funds';
 import type { RoleCode, UserId } from '../domain/types';
 import type { MasterRepository } from '../application/master-data-service';
 import type { AccountingPeriodRepository, JournalEntryRepository } from '../application/journal-service';
@@ -18,6 +19,7 @@ import type { IncomeRecordRepository, IncomeDistributionRepository } from '../ap
 import type { DailyClosingRepository, ReconciliationRepository } from '../application/closings-service';
 import type { PaymentRepository, PaymentApplicationRepository } from '../application/payments-service';
 import type { TransferRepository } from '../application/transfers-service';
+import type { ReserveFundRepository, ReserveFundMovementRepository } from '../application/reserve-funds-service';
 import type { ExternalSettlementRepository } from '../application/external-settlements-service';
 import type { CommissionRepository } from '../application/commissions-service';
 import type { InvestmentRepository, InvestmentEvaluationRepository } from '../application/investments-service';
@@ -59,6 +61,7 @@ import {
   mapResultLine,
   mapSubcategory,
   mapTransfer,
+  dbToMoney,
   moneyToDb,
   type DbRow,
 } from './mapping';
@@ -1080,5 +1083,111 @@ export class SupabaseAttachmentRepository implements AttachmentRepository {
       created_at: attachment.createdAt,
     });
     return attachment;
+  }
+}
+
+// =====================================================
+// Fondos de previsión / ahorro (Apartados)
+// =====================================================
+function mapReserveFund(row: DbRow): ReserveFund {
+  return {
+    id: String(row.id),
+    accountId: String(row.account_id),
+    name: String(row.name),
+    currency: row.currency as ReserveFund['currency'],
+    status: row.status as ReserveFund['status'],
+    createdBy: row.created_by as UserId,
+    createdAt: String(row.created_at),
+  };
+}
+
+function mapReserveFundMovement(row: DbRow): ReserveFundMovement {
+  return {
+    id: String(row.id),
+    fundId: String(row.fund_id),
+    effectiveDate: String(row.effective_date),
+    amount: dbToMoney(row.amount, row.currency as ReserveFundMovement['amount']['currency']),
+    direction: row.direction as ReserveFundMovement['direction'],
+    sourceDocumentType: String(row.source_document_type),
+    sourceDocumentId: row.source_document_id == null ? null : String(row.source_document_id),
+    idempotencyKey: String(row.idempotency_key),
+    createdBy: row.created_by as UserId,
+    createdAt: String(row.created_at),
+  };
+}
+
+export class SupabaseReserveFundRepository implements ReserveFundRepository {
+  constructor(private readonly supabase: SupabaseClient) {}
+
+  async findById(id: string) {
+    const { data } = await this.supabase.from('reserve_funds').select('*').eq('id', id).maybeSingle();
+    return data ? mapReserveFund(data as DbRow) : null;
+  }
+
+  async findAll() {
+    const { data } = await this.supabase.from('reserve_funds').select('*').order('created_at', { ascending: true });
+    return (data ?? []).map((f) => mapReserveFund(f as DbRow));
+  }
+
+  async save(fund: ReserveFund) {
+    await this.supabase.from('reserve_funds').insert({
+      id: fund.id,
+      account_id: fund.accountId,
+      name: fund.name,
+      currency: fund.currency,
+      status: fund.status,
+      created_by: fund.createdBy,
+      created_at: fund.createdAt,
+    });
+    return fund;
+  }
+
+  async update(fund: ReserveFund) {
+    await this.supabase.from('reserve_funds').update({ status: fund.status }).eq('id', fund.id);
+    return fund;
+  }
+}
+
+export class SupabaseReserveFundMovementRepository implements ReserveFundMovementRepository {
+  constructor(private readonly supabase: SupabaseClient) {}
+
+  async findByFund(fundId: string) {
+    const { data } = await this.supabase
+      .from('reserve_fund_movements')
+      .select('*')
+      .eq('fund_id', fundId)
+      .order('effective_date', { ascending: true });
+    return (data ?? []).map((m) => mapReserveFundMovement(m as DbRow));
+  }
+
+  async findAll() {
+    const { data } = await this.supabase.from('reserve_fund_movements').select('*').order('effective_date', { ascending: true });
+    return (data ?? []).map((m) => mapReserveFundMovement(m as DbRow));
+  }
+
+  async findByFundIdempotencyKey(key: string) {
+    const { data } = await this.supabase
+      .from('reserve_fund_movements')
+      .select('*')
+      .eq('idempotency_key', key)
+      .maybeSingle();
+    return data ? mapReserveFundMovement(data as DbRow) : null;
+  }
+
+  async save(movement: ReserveFundMovement) {
+    await this.supabase.from('reserve_fund_movements').insert({
+      id: movement.id,
+      fund_id: movement.fundId,
+      effective_date: movement.effectiveDate,
+      amount: moneyToDb(movement.amount),
+      direction: movement.direction,
+      currency: movement.amount.currency,
+      source_document_type: movement.sourceDocumentType,
+      source_document_id: movement.sourceDocumentId,
+      idempotency_key: movement.idempotencyKey,
+      created_by: movement.createdBy,
+      created_at: movement.createdAt,
+    });
+    return movement;
   }
 }

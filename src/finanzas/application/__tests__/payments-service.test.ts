@@ -13,6 +13,7 @@ import type { AccountMovement } from '../../domain/account-movements';
 import type { Payment, PaymentApplication } from '../../domain/payments';
 import type { JournalEntry } from '../../domain/journal';
 import type { AccountingPeriod } from '../../domain/periods';
+import type { ReserveFund, ReserveFundMovement } from '../../domain/reserve-funds';
 import type { Authorizer } from '../permission-service';
 import type { AuditEventInput, AuditRecorder } from '../../domain/audit';
 import type { CommandContext, UserId } from '../../domain/types';
@@ -130,6 +131,8 @@ function createService(options?: {
   obligationsSeed?: Obligation[];
   authorize?: Authorizer;
   period?: AccountingPeriod | null;
+  fundsSeed?: ReserveFund[];
+  fundMovementsSeed?: ReserveFundMovement[];
 }) {
   let nextId = 0;
   const createId = () => `id-${++nextId}`;
@@ -139,6 +142,8 @@ function createService(options?: {
   const savedApplications: PaymentApplication[] = [];
   const savedMovements: AccountMovement[] = [];
   const savedEntries: JournalEntry[] = [];
+  const savedFunds: ReserveFund[] = options?.fundsSeed ?? [];
+  const savedFundMovements: ReserveFundMovement[] = options?.fundMovementsSeed ?? [];
   const auditEvents: AuditEventInput[] = [];
 
   const obligations: ObligationRepository = {
@@ -213,6 +218,38 @@ function createService(options?: {
     },
     async save(movement) {
       savedMovements.push(movement);
+      return movement;
+    },
+  };
+
+  const funds = {
+    async findById(id: string) {
+      return savedFunds.find(f => f.id === id) ?? null;
+    },
+    async findAll() {
+      return savedFunds;
+    },
+    async save(fund: ReserveFund) {
+      savedFunds.push(fund);
+      return fund;
+    },
+    async update(fund: ReserveFund) {
+      return fund;
+    },
+  };
+
+  const fundMovements = {
+    async findByFund(fundId: string) {
+      return savedFundMovements.filter(m => m.fundId === fundId);
+    },
+    async findAll() {
+      return savedFundMovements;
+    },
+    async findByFundIdempotencyKey(key: string) {
+      return savedFundMovements.find(m => m.idempotencyKey === key) ?? null;
+    },
+    async save(movement: ReserveFundMovement) {
+      savedFundMovements.push(movement);
       return movement;
     },
   };
@@ -292,12 +329,15 @@ function createService(options?: {
       authorize,
       audit,
       createId,
+      funds,
+      fundMovements,
     }),
     savedObligations,
     savedPayments,
     savedApplications,
     savedMovements,
     savedEntries,
+    savedFundMovements,
     auditEvents,
   };
 }
@@ -647,5 +687,117 @@ describe('PaymentsService.reversePayment', () => {
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('PERMISSION_DENIED');
+  });
+});
+
+describe('PaymentsService.registerPayment desde un fondo', () => {
+  function fund(): ReserveFund {
+    return {
+      id: 'fund-1',
+      accountId: 'acc-1',
+      name: 'Sueldos',
+      currency: 'ARS',
+      status: 'ACTIVO',
+      createdBy: userId,
+      createdAt: ctx.now,
+    };
+  }
+  function fundIn(amount: string): ReserveFundMovement {
+    return {
+      id: 'fm-in',
+      fundId: 'fund-1',
+      effectiveDate: '2026-10-01',
+      amount: { amount, currency: 'ARS' },
+      direction: 'IN',
+      sourceDocumentType: 'manual',
+      sourceDocumentId: null,
+      idempotencyKey: 'fm-in',
+      createdBy: userId,
+      createdAt: ctx.now,
+    };
+  }
+
+  it('paga desde el fondo: descuenta el fondo y deja un solo asiento', async () => {
+    const { service, savedFundMovements, savedEntries, savedMovements } = createService({
+      fundsSeed: [fund()],
+      fundMovementsSeed: [fundIn('1000.00')],
+    });
+
+    const result = await service.registerPayment(ctx, {
+      accountId: 'acc-1',
+      effectiveDate: '2026-10-13',
+      periodId: 'period-1',
+      amount: { amount: '400.00', currency: 'ARS' },
+      applications: [],
+      concept: 'Sueldos',
+      resultLineId: 'rl-1',
+      fundId: 'fund-1',
+    });
+
+    expect(result.ok).toBe(true);
+    const out = savedFundMovements.find((m) => m.direction === 'OUT');
+    expect(out).toBeDefined();
+    expect(out?.amount.amount).toBe('400.00');
+    expect(out?.sourceDocumentType).toBe('payment');
+    expect(savedEntries).toHaveLength(1);
+    expect(savedMovements).toHaveLength(1);
+  });
+
+  it('rechaza pagar desde el fondo sin saldo suficiente', async () => {
+    const { service } = createService({
+      fundsSeed: [fund()],
+      fundMovementsSeed: [fundIn('100.00')],
+    });
+
+    const result = await service.registerPayment(ctx, {
+      accountId: 'acc-1',
+      effectiveDate: '2026-10-13',
+      periodId: 'period-1',
+      amount: { amount: '400.00', currency: 'ARS' },
+      applications: [],
+      concept: 'Sueldos',
+      resultLineId: 'rl-1',
+      fundId: 'fund-1',
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('INSUFFICIENT_FUNDS');
+  });
+
+  it('reintento con pago ya guardado completa el descuento del fondo (opción 2)', async () => {
+    const { service, savedFundMovements, savedPayments } = createService({
+      fundsSeed: [fund()],
+      fundMovementsSeed: [fundIn('1000.00')],
+    });
+
+    // Simula un primer intento donde el pago se guardó pero el fondo no se descontó.
+    savedPayments.push({
+      id: 'pay-existing',
+      effectiveDate: '2026-10-13',
+      accountId: 'acc-1',
+      amount: { amount: '400.00', currency: 'ARS' },
+      status: 'CONFIRMADO',
+      attachmentRequired: false,
+      idempotencyKey: ctx.idempotencyKey,
+      source: 'REAL',
+      createdBy: userId,
+      createdAt: ctx.now,
+    });
+
+    const result = await service.registerPayment(ctx, {
+      accountId: 'acc-1',
+      effectiveDate: '2026-10-13',
+      periodId: 'period-1',
+      amount: { amount: '400.00', currency: 'ARS' },
+      applications: [],
+      concept: 'Sueldos',
+      resultLineId: 'rl-1',
+      fundId: 'fund-1',
+    });
+
+    expect(result.ok).toBe(true);
+    const out = savedFundMovements.find((m) => m.direction === 'OUT');
+    expect(out).toBeDefined();
+    expect(out?.idempotencyKey).toBe(ctx.idempotencyKey);
   });
 });

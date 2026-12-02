@@ -5,6 +5,7 @@ import type { JournalLineDraft } from '../domain/journal';
 import { isCurrentAt } from '../domain/masters';
 import { isPeriodOpen } from '../domain/periods';
 import { validatePositiveAmount, type Obligation } from '../domain/obligations';
+import { fundBalance, type ReserveFund } from '../domain/reserve-funds';
 import {
   exigibleOf,
   moneyToMinor,
@@ -18,6 +19,7 @@ import type { AccountingPeriodRepository, JournalEntryRepository, JournalService
 import type { MasterRepository } from './master-data-service';
 import type { ObligationRepository } from './obligations-service';
 import type { Authorizer } from './permission-service';
+import type { ReserveFundRepository, ReserveFundMovementRepository } from './reserve-funds-service';
 import type { CommandContext, Money, Result } from '../domain/types';
 
 export type PaymentApplicationCommand = {
@@ -33,6 +35,7 @@ export type RegisterPaymentCommand = {
   applications: PaymentApplicationCommand[];
   concept?: string;
   resultLineId?: string;
+  fundId?: string;
 };
 
 export type ReversePaymentCommand = {
@@ -72,6 +75,8 @@ export type PaymentsServiceDependencies = {
   authorize: Authorizer;
   audit: AuditRecorder;
   createId: () => string;
+  funds?: ReserveFundRepository;
+  fundMovements?: ReserveFundMovementRepository;
 };
 
 export class PaymentsService {
@@ -83,6 +88,11 @@ export class PaymentsService {
 
     const previous = await this.dependencies.payments.findByIdempotencyKey(ctx.idempotencyKey);
     if (previous) {
+      // Opción 2: el reintento completa el descuento del fondo si faltó.
+      if (command.fundId) {
+        const recorded = await this.recordFundWithdrawal(ctx, command, command.accountId, previous.id);
+        if (!recorded.ok) return recorded;
+      }
       return { ok: true, value: previous };
     }
 
@@ -142,6 +152,12 @@ export class PaymentsService {
           status: period.status,
         }),
       };
+    }
+
+    // Pago desde un fondo: valida antes de postear para no dejar asientos a medias.
+    if (command.fundId) {
+      const fund = await this.validateFundForPayment(command, account.id);
+      if (!fund.ok) return fund;
     }
 
     if (hasApplications) {
@@ -289,6 +305,11 @@ export class PaymentsService {
 
     await this.dependencies.payments.save(payment);
 
+    if (command.fundId) {
+      const recorded = await this.recordFundWithdrawal(ctx, command, account.id, paymentId);
+      if (!recorded.ok) return recorded;
+    }
+
     for (const app of command.applications) {
       await this.dependencies.applications.save({
         id: this.dependencies.createId(),
@@ -407,5 +428,107 @@ export class PaymentsService {
     });
 
     return { ok: true, value: updatedPayment };
+  }
+
+  private async validateFundForPayment(
+    command: RegisterPaymentCommand,
+    accountId: string
+  ): Promise<Result<ReserveFund>> {
+    if (!this.dependencies.funds || !this.dependencies.fundMovements) {
+      return {
+        ok: false,
+        error: domainError('FUND_NOT_FOUND', 'El pago desde fondo no esta disponible.', true),
+      };
+    }
+
+    const fund = await this.dependencies.funds.findById(command.fundId as string);
+    if (!fund) {
+      return {
+        ok: false,
+        error: domainError('FUND_NOT_FOUND', 'El fondo no existe.', true, { fundId: command.fundId }),
+      };
+    }
+    if (fund.status !== 'ACTIVO') {
+      return {
+        ok: false,
+        error: domainError('INVALID_FUND_STATE', 'El fondo no esta activo.', true, {
+          fundId: fund.id,
+          status: fund.status,
+        }),
+      };
+    }
+    if (fund.accountId !== accountId) {
+      return {
+        ok: false,
+        error: domainError('VALIDATION_FAILED', 'El fondo pertenece a otra cuenta.', true, {
+          fundId: fund.id,
+          accountId,
+        }),
+      };
+    }
+    if (fund.currency !== command.amount.currency) {
+      return {
+        ok: false,
+        error: domainError('CURRENCY_MISMATCH', 'La moneda del fondo no coincide con la del pago.', true, {
+          fundCurrency: fund.currency,
+          amountCurrency: command.amount.currency,
+        }),
+      };
+    }
+
+    const movements = await this.dependencies.fundMovements.findByFund(fund.id);
+    const balance = fundBalance(movements);
+    if (moneyToMinor(command.amount) > balance) {
+      return {
+        ok: false,
+        error: domainError('INSUFFICIENT_FUNDS', 'El fondo no tiene saldo suficiente.', true, {
+          fundId: fund.id,
+          balance: balance.toString(),
+          amount: moneyToMinor(command.amount).toString(),
+        }),
+      };
+    }
+
+    return { ok: true, value: fund };
+  }
+
+  /**
+   * Registra el descuento del fondo de forma idempotente (opción 2): si el
+   * movimiento ya existe con la misma idempotency_key, no lo duplica. Se usa
+   * tanto en el camino normal como en el reintento (completa lo que faltó).
+   */
+  private async recordFundWithdrawal(
+    ctx: CommandContext,
+    command: RegisterPaymentCommand,
+    accountId: string,
+    paymentId: string
+  ): Promise<Result<void>> {
+    if (!this.dependencies.fundMovements) {
+      return {
+        ok: false,
+        error: domainError('FUND_NOT_FOUND', 'El pago desde fondo no esta disponible.', true),
+      };
+    }
+
+    const existing = await this.dependencies.fundMovements.findByFundIdempotencyKey(ctx.idempotencyKey);
+    if (existing) return { ok: true, value: undefined };
+
+    const fund = await this.validateFundForPayment(command, accountId);
+    if (!fund.ok) return fund;
+
+    await this.dependencies.fundMovements.save({
+      id: this.dependencies.createId(),
+      fundId: fund.value.id,
+      effectiveDate: command.effectiveDate,
+      amount: command.amount,
+      direction: 'OUT',
+      sourceDocumentType: 'payment',
+      sourceDocumentId: paymentId,
+      idempotencyKey: ctx.idempotencyKey,
+      createdBy: ctx.actorUserId,
+      createdAt: ctx.now,
+    });
+
+    return { ok: true, value: undefined };
   }
 }
