@@ -18,7 +18,8 @@ export type FinanzasView =
   | 'libro'
   | 'resultado'
   | 'auditoria'
-  | 'periodos';
+  | 'periodos'
+  | 'cuentas';
 
 export const ITEMS: { view: FinanzasView; label: string }[] = [
   { view: 'tablero', label: 'Tablero' },
@@ -36,13 +37,14 @@ export const ITEMS: { view: FinanzasView; label: string }[] = [
   { view: 'resultado', label: 'Resultado' },
   { view: 'auditoria', label: 'Auditoría' },
   { view: 'periodos', label: 'Períodos' },
+  { view: 'cuentas', label: 'Cuentas' },
 ];
 
 // Agrupación por uso, ordenada por el flujo real del día (ver guia-de-uso §2.3).
 const GROUPS: { title: string; views: FinanzasView[] }[] = [
   { title: 'Operación del día', views: ['ingresos', 'comisiones', 'pagar', 'cierre'] },
   { title: 'Consultas', views: ['tablero', 'agenda', 'libro', 'resultado', 'auditoria'] },
-  { title: 'Administración', views: ['nueva', 'transferencias', 'fondos', 'apartados', 'inversiones', 'periodos'] },
+  { title: 'Administración', views: ['nueva', 'transferencias', 'fondos', 'apartados', 'inversiones', 'cuentas', 'periodos'] },
 ];
 
 const LABELS = new Map(ITEMS.map((item) => [item.view, item.label]));

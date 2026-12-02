@@ -312,6 +312,7 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     createId: () => crypto.randomUUID(),
     capitalLedgerAccountId: '3.1',
     markInitialized: () => appSettings.markInitialized(),
+    audit,
   });
 
   return {

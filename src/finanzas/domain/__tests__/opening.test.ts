@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOpeningEntry } from '../opening';
+import { buildBalanceAdjustmentEntry, buildOpeningEntry } from '../opening';
 import { toMinor } from '../money';
 
 const ars = (amount: string) => ({ amount, currency: 'ARS' as const });
@@ -51,5 +51,31 @@ describe('buildOpeningEntry', () => {
 
     expect(plan.totalMinor).toBe(0n);
     expect(plan.lines).toHaveLength(0);
+  });
+});
+
+describe('buildBalanceAdjustmentEntry', () => {
+  it('IN: debe la cuenta y haber el capital, balanceado', () => {
+    const lines = buildBalanceAdjustmentEntry('1.1.1', 'IN', ars('500.00'), '3.1');
+
+    expect(lines).toHaveLength(2);
+    expect(lines[0].ledgerAccountId).toBe('1.1.1');
+    expect(toMinor(lines[0].debit)).toBe(50000n);
+    expect(toMinor(lines[0].credit)).toBe(0n);
+    expect(lines[1].ledgerAccountId).toBe('3.1');
+    expect(toMinor(lines[1].debit)).toBe(0n);
+    expect(toMinor(lines[1].credit)).toBe(50000n);
+  });
+
+  it('OUT: haber la cuenta y debe el capital, balanceado', () => {
+    const lines = buildBalanceAdjustmentEntry('1.1.1', 'OUT', ars('200.00'), '3.1');
+
+    expect(lines).toHaveLength(2);
+    expect(lines[0].ledgerAccountId).toBe('1.1.1');
+    expect(toMinor(lines[0].credit)).toBe(20000n);
+    expect(toMinor(lines[0].debit)).toBe(0n);
+    expect(lines[1].ledgerAccountId).toBe('3.1');
+    expect(toMinor(lines[1].credit)).toBe(0n);
+    expect(toMinor(lines[1].debit)).toBe(20000n);
   });
 });

@@ -100,6 +100,13 @@ function createService(options: { authorize?: Authorizer } = {}) {
   let initialized = false;
   const authorize: Authorizer = options.authorize ?? (async () => ({ ok: true, value: undefined }));
 
+  const auditEvents: { action: string; entityId: string }[] = [];
+  const audit = {
+    async record(e: { action: string; entityId: string }) {
+      auditEvents.push(e);
+    },
+  };
+
   const service = new OpeningService({
     masters,
     movements,
@@ -111,9 +118,10 @@ function createService(options: { authorize?: Authorizer } = {}) {
     markInitialized: async () => {
       initialized = true;
     },
+    audit,
   });
 
-  return { service, savedMovements, isInitialized: () => initialized, postedEntries: () => postedEntries };
+  return { service, savedMovements, isInitialized: () => initialized, postedEntries: () => postedEntries, auditEvents };
 }
 
 describe('OpeningService.registerOpeningBalances', () => {
@@ -169,5 +177,60 @@ describe('OpeningService.registerOpeningBalances', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('PERMISSION_DENIED');
+  });
+});
+
+describe('OpeningService.adjustBalance', () => {
+  it('suma: postea asiento + movimiento IN y registra auditoría', async () => {
+    const { service, savedMovements, postedEntries, auditEvents } = createService();
+
+    const result = await service.adjustBalance(ctx, {
+      accountId: 'acc-1',
+      amount: { amount: '500.00', currency: 'ARS' },
+      direction: 'IN',
+      effectiveDate: '2026-12-01',
+      periodId: 'p1',
+      reason: 'Saldo inicial mal cargado',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(postedEntries()).toBe(1);
+    expect(savedMovements).toHaveLength(1);
+    expect(savedMovements[0].accountId).toBe('acc-1');
+    expect(savedMovements[0].direction).toBe('IN');
+    expect(savedMovements[0].sourceDocumentType).toBe('balance_adjustment');
+    expect(auditEvents.some((e) => e.action === 'BALANCE_ADJUSTED' && e.entityId === 'acc-1')).toBe(true);
+  });
+
+  it('resta: genera movimiento OUT', async () => {
+    const { service, savedMovements } = createService();
+
+    const result = await service.adjustBalance(ctx, {
+      accountId: 'acc-1',
+      amount: { amount: '200.00', currency: 'ARS' },
+      direction: 'OUT',
+      effectiveDate: '2026-12-01',
+      periodId: 'p1',
+      reason: 'Corrección',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(savedMovements[0].direction).toBe('OUT');
+  });
+
+  it('rechaza sin motivo', async () => {
+    const { service } = createService();
+
+    const result = await service.adjustBalance(ctx, {
+      accountId: 'acc-1',
+      amount: { amount: '500.00', currency: 'ARS' },
+      direction: 'IN',
+      effectiveDate: '2026-12-01',
+      periodId: 'p1',
+      reason: '',
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('MISSING_REASON');
   });
 });
