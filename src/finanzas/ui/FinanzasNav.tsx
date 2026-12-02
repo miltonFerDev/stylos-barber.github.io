@@ -105,9 +105,9 @@ export function FinanzasNav({ view, onChange }: { view: FinanzasView; onChange: 
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const items = GROUPS.map((group) => (
-    <div key={group.title}>
-      <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-finMuted">
+  const items = GROUPS.map((group, i) => (
+    <div key={group.title} className={i > 0 ? 'mt-3 border-t border-finBorder' : ''}>
+      <p className="px-3 pb-1 pt-3 text-xs font-medium uppercase tracking-widest text-finMuted/60">
         {group.title}
       </p>
       {group.views.map((v) => (
