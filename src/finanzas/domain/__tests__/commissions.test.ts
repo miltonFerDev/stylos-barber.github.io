@@ -24,6 +24,7 @@ function payment(amount: string): CommissionPayment {
     barberId: 'b1',
     effectiveDate: '2026-10-13',
     amount: { amount, currency: 'ARS' },
+    tip: { amount: '0', currency: 'ARS' },
     periodId: 'period-1',
     status: 'CONFIRMADO',
     idempotencyKey: 'k',

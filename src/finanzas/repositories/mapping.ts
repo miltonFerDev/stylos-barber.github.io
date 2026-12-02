@@ -361,6 +361,7 @@ export function mapCommissionPayment(row: DbRow): CommissionPayment {
     barberId: String(row.barber_id),
     effectiveDate: String(row.effective_date),
     amount: dbToMoney(row.amount, row.currency as Currency),
+    tip: dbToMoney(row.tip ?? 0, row.currency as Currency),
     periodId: String(row.period_id),
     status: row.status as CommissionPayment['status'],
     idempotencyKey: String(row.idempotency_key),

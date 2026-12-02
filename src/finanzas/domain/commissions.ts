@@ -20,6 +20,7 @@ export type CommissionPayment = {
   barberId: string;
   effectiveDate: string;
   amount: Money;
+  tip: Money;
   periodId: string;
   status: CommissionStatus;
   idempotencyKey: string;

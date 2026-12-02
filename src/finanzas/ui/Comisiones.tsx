@@ -56,6 +56,7 @@ export function Comisiones() {
   // Pago
   const [payFor, setPayFor] = useState<string | null>(null);
   const [distributions, setDistributions] = useState<Record<string, string>>({});
+  const [tip, setTip] = useState('');
   const [payDate, setPayDate] = useState(today());
   const [payPeriodId, setPayPeriodId] = useState('');
   const [payError, setPayError] = useState<string | null>(null);
@@ -199,12 +200,13 @@ export function Comisiones() {
     const res = await fetch('/api/finanzas/comisiones/pagar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ barberId, effectiveDate: payDate, periodId: payPeriodId, distributions: dists, currency: 'ARS' }),
+      body: JSON.stringify({ barberId, effectiveDate: payDate, periodId: payPeriodId, distributions: dists, tip, currency: 'ARS' }),
     });
     setSubmitting(false);
     if (res.ok) {
       setPayFor(null);
       setDistributions({});
+      setTip('');
       setSuccess('Comisión pagada.');
       load().catch(() => setStatus('error'));
     } else {
@@ -222,9 +224,10 @@ export function Comisiones() {
 
   const pendientes = payload.barbers.filter((b) => pendingOf(b.id) > 0);
   const payPending = payFor ? pendingOf(payFor) : 0;
+  const payTotal = round2(payPending + toNum(tip));
   const payDistributed = round2(payload.accounts.reduce((s, a) => s + toNum(distributions[a.id] || ''), 0));
-  const payRemaining = round2(payPending - payDistributed);
-  const canPay = payPending > 0 && payRemaining === 0;
+  const payRemaining = round2(payTotal - payDistributed);
+  const canPay = payTotal > 0 && payRemaining === 0;
   const devCount = payload.barbers.filter((b) => toNum(devAmounts[b.id] || '') > 0).length;
   const devTotal = round2(payload.barbers.reduce((s, b) => s + toNum(devAmounts[b.id] || ''), 0));
 
@@ -286,7 +289,7 @@ export function Comisiones() {
                       <p className="text-sm text-finMuted">Pendiente {formatMoney(pending.toFixed(2), 'ARS')}</p>
                     </div>
                     {payFor !== b.id && (
-                      <button type="button" onClick={() => { setPayFor(b.id); setDistributions({}); setPayError(null); setConfirmingPay(false); }} className="min-h-12 rounded-lg border border-finBorder px-3 text-base font-semibold text-finAccent hover:bg-finBorder/60">
+                      <button type="button" onClick={() => { setPayFor(b.id); setDistributions({}); setTip(''); setPayError(null); setConfirmingPay(false); }} className="min-h-12 rounded-lg border border-finBorder px-3 text-base font-semibold text-finAccent hover:bg-finBorder/60">
                         Pagar
                       </button>
                     )}
@@ -318,15 +321,27 @@ export function Comisiones() {
                           />
                         </div>
                       ))}
+                      {field('Propina (opcional)', (
+                        <input
+                          className={inputClass}
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={tip}
+                          onChange={(e) => setTip(e.target.value)}
+                          placeholder="0.00"
+                        />
+                      ))}
                       <p className={`text-base ${payRemaining === 0 ? 'text-finPositive' : 'text-finDanger'}`}>
                         {payRemaining === 0 ? 'Distribución completa.' : `Restante por distribuir: $${payRemaining.toFixed(2)}`}
                       </p>
                       {payError && <p role="alert" className="rounded-lg bg-finDanger/10 px-3 py-2 text-base text-finDanger">{payError}</p>}
                       <div className="flex gap-2">
                         <button type="button" disabled={submitting || !canPay} onClick={() => onPagar(b.id)} className="min-h-12 flex-1 rounded-lg bg-finAccent px-4 py-3 text-base font-semibold text-white hover:bg-finAccentHover disabled:opacity-50">
-                          {submitting ? 'Pagando…' : confirmingPay ? `¿Confirmás pagar $${payPending.toFixed(2)}?` : 'Confirmar pago'}
+                          {submitting ? 'Pagando…' : confirmingPay ? `¿Confirmás pagar $${payTotal.toFixed(2)}?` : 'Confirmar pago'}
                         </button>
-                        <button type="button" onClick={() => { setPayFor(null); setDistributions({}); setConfirmingPay(false); }} className="min-h-12 rounded-lg border border-finBorder px-4 py-3 text-base font-semibold text-finMuted hover:text-finText">
+                        <button type="button" onClick={() => { setPayFor(null); setDistributions({}); setTip(''); setConfirmingPay(false); }} className="min-h-12 rounded-lg border border-finBorder px-4 py-3 text-base font-semibold text-finMuted hover:text-finText">
                           Cancelar
                         </button>
                       </div>

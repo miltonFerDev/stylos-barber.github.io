@@ -742,6 +742,7 @@ export class SupabaseCommissionRepository implements CommissionRepository {
       barber_id: payment.barberId,
       effective_date: payment.effectiveDate,
       amount: moneyToDb(payment.amount),
+      tip: moneyToDb(payment.tip),
       currency: payment.amount.currency,
       period_id: payment.periodId,
       status: payment.status,

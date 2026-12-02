@@ -4,6 +4,8 @@ import type {
   ReverseCommissionPaymentCommand,
   ReverseCommissionRecordCommand,
 } from '../application/commissions-service';
+import { minorToMoney } from '../domain/closings';
+import { toMinor } from '../domain/money';
 import { isPeriodOpen } from '../domain/periods';
 import type { Currency } from '../domain/types';
 import { commandContext, resolveActor } from './auth';
@@ -99,6 +101,7 @@ export async function handlePagarComision(
     barberId: String(b.barberId ?? ''),
     effectiveDate: String(b.effectiveDate ?? ''),
     periodId: String(b.periodId ?? ''),
+    tip: { amount: String(b.tip ?? '0').trim(), currency },
     distributions: rawDistributions.map((d) => ({
       accountId: String(d.accountId ?? ''),
       amount: { amount: String(d.amount ?? ''), currency },
@@ -154,7 +157,7 @@ export async function handleHistorialComisiones(
     .map((p) => ({
       id: p.id,
       effectiveDate: p.effectiveDate,
-      amount: p.amount,
+      amount: minorToMoney(toMinor(p.amount) + toMinor(p.tip), p.amount.currency),
       barberName: barberName.get(p.barberId) ?? p.barberId,
     }));
 

@@ -325,6 +325,42 @@ describe('CommissionsService.registerCommissionPayment', () => {
     expect(entry.lines[2].ledgerAccountId).toBe('1.1.3');
   });
 
+  it('suma propina al pago sin tocar el pendiente', async () => {
+    const { service, savedEntries } = createService();
+
+    await service.registerCommissionDevengo(ctxFor('dev-1'), {
+      barberId: 'b1',
+      amount: { amount: '100.00', currency: 'ARS' },
+      effectiveDate: '2026-10-13',
+      periodId: 'period-1',
+    });
+
+    const result = await service.registerCommissionPayment(ctxFor('pay-tip'), {
+      barberId: 'b1',
+      effectiveDate: '2026-10-13',
+      periodId: 'period-1',
+      tip: { amount: '20.00', currency: 'ARS' },
+      distributions: [{ accountId: 'acc-1', amount: { amount: '120.00', currency: 'ARS' } }],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.amount.amount).toBe('100.00');
+    expect(result.value.tip.amount).toBe('20.00');
+
+    const entry = savedEntries.find((e) => e.sourceDocumentType === 'commission_payment')!;
+    expect(entry.lines).toHaveLength(3);
+    expect(entry.lines[0].ledgerAccountId).toBe('2.1.1');
+    expect(entry.lines[0].debit.amount).toBe('100.00');
+    expect(entry.lines[1].ledgerAccountId).toBe('5.1');
+    expect(entry.lines[1].debit.amount).toBe('20.00');
+    expect(entry.lines[2].ledgerAccountId).toBe('1.1.1');
+    expect(entry.lines[2].credit.amount).toBe('120.00');
+
+    const pending = await service.pendingBalance('b1');
+    expect(pending.amount).toBe('0.00');
+  });
+
   it('rechaza pago que excede el pendiente', async () => {
     const { service } = createService();
 

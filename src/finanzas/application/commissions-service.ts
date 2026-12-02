@@ -30,6 +30,7 @@ export type RegisterCommissionPaymentCommand = {
   effectiveDate: string;
   periodId: string;
   distributions: Array<{ accountId: string; amount: Money }>;
+  tip?: Money;
 };
 
 export type ReverseCommissionRecordCommand = {
@@ -269,21 +270,38 @@ export class CommissionsService {
       accounts.set(account.id, account.ledgerAccountId);
     }
 
+    const tip: Money = command.tip ?? { amount: '0', currency };
+    const tipMinor = toMinor(tip);
+    if (tipMinor < 0n) {
+      return {
+        ok: false,
+        error: domainError('VALIDATION_FAILED', 'La propina no puede ser negativa.', true),
+      };
+    }
+    const commissionMinor = totalMinor - tipMinor;
+    if (commissionMinor < 0n) {
+      return {
+        ok: false,
+        error: domainError('VALIDATION_FAILED', 'La propina supera el total a pagar.', true),
+      };
+    }
+
     const pending = await this.pendingBalance(command.barberId);
-    if (totalMinor > toMinor(pending)) {
+    if (commissionMinor > toMinor(pending)) {
       return {
         ok: false,
         error: domainError(
           'COMMISSION_EXCEEDS_PENDING',
           'El pago supera el saldo pendiente del barbero.',
           true,
-          { pending: pending.amount, requested: minorToMoney(totalMinor, currency).amount }
+          { pending: pending.amount, requested: minorToMoney(commissionMinor, currency).amount }
         ),
       };
     }
 
     const zero: Money = { amount: '0.00', currency };
-    const totalMoney = minorToMoney(totalMinor, currency);
+    const commissionMoney = minorToMoney(commissionMinor, currency);
+    const tipMoney = minorToMoney(tipMinor, currency);
     const paymentId = this.dependencies.createId();
 
     const creditLines: JournalLineDraft[] = command.distributions.map((distribution) => ({
@@ -292,16 +310,20 @@ export class CommissionsService {
       credit: distribution.amount,
     }));
 
+    const debitLines: JournalLineDraft[] = [
+      { ledgerAccountId: this.dependencies.commissionLedgerAccounts.payable, debit: commissionMoney, credit: zero },
+    ];
+    if (tipMinor > 0n) {
+      debitLines.push({ ledgerAccountId: this.dependencies.commissionLedgerAccounts.expense, debit: tipMoney, credit: zero });
+    }
+
     const entryResult = await this.dependencies.journal.postEntry(ctx, {
       periodId: period.id,
       entryDate: command.effectiveDate,
       sourceDocumentType: 'commission_payment',
       sourceDocumentId: paymentId,
       description: 'Pago de comision a barbero',
-      lines: [
-        { ledgerAccountId: this.dependencies.commissionLedgerAccounts.payable, debit: totalMoney, credit: zero },
-        ...creditLines,
-      ],
+      lines: [...debitLines, ...creditLines],
     });
 
     if (!entryResult.ok) return entryResult;
@@ -325,7 +347,8 @@ export class CommissionsService {
       id: paymentId,
       barberId: command.barberId,
       effectiveDate: command.effectiveDate,
-      amount: totalMoney,
+      amount: commissionMoney,
+      tip: tipMoney,
       periodId: command.periodId,
       status: 'CONFIRMADO',
       idempotencyKey: ctx.idempotencyKey,
