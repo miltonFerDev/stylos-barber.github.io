@@ -1,5 +1,7 @@
 /// <reference path="../.astro/types.d.ts" />
 
+declare const __FINANZAS_BUILD_ID__: string;
+
 declare module 'react-phone-input-2' {
   import React from 'react';
 

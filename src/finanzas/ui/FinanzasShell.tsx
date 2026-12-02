@@ -6,6 +6,7 @@ import { TableroDireccion } from './TableroDireccion';
 import { FlujoDelDia } from './FlujoDelDia';
 import { ConfiguracionInicial } from './ConfiguracionInicial';
 import { ReportarProblema } from './ReportarProblema';
+import { VersionBanner } from './VersionBanner';
 
 const AgendaTesorería = lazy(() =>
   import('./AgendaTesorería').then((m) => ({ default: m.AgendaTesorería }))
@@ -177,8 +178,10 @@ export function FinanzasShell() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <FinanzasNav view={view} onChange={navigate} />
+    <>
+      <VersionBanner />
+      <div className="flex min-h-screen flex-col md:flex-row">
+        <FinanzasNav view={view} onChange={navigate} />
       <main className="min-w-0 flex-1">
         <FlujoDelDia view={view} onNavigate={navigate} />
         {VIEW_KEYS.filter((v) => v === view || keptAlive.has(v)).map((v) => (
@@ -192,6 +195,7 @@ export function FinanzasShell() {
         ))}
       </main>
       <ReportarProblema view={view} />
-    </div>
+      </div>
+    </>
   );
 }
