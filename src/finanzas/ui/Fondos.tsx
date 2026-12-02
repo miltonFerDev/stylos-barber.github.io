@@ -46,6 +46,10 @@ function natureLabel(nature: string): string {
   return NATURES.find((n) => n.value === nature)?.label ?? nature;
 }
 
+function reintegrable(nature: string): boolean {
+  return nature === 'PRESTAMO' || nature === 'CUENTA_CORRIENTE';
+}
+
 export function Fondos() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [payload, setPayload] = useState<FondosPayload | null>(null);
@@ -73,6 +77,15 @@ export function Fondos() {
   const [revertPeriodId, setRevertPeriodId] = useState('');
   const [revertSubmitting, setRevertSubmitting] = useState(false);
   const [revertError, setRevertError] = useState<string | null>(null);
+
+  // Reintegro
+  const [reintegroFor, setReintegroFor] = useState<string | null>(null);
+  const [reintegroAccountId, setReintegroAccountId] = useState('');
+  const [reintegroAmount, setReintegroAmount] = useState('');
+  const [reintegroDate, setReintegroDate] = useState(today());
+  const [reintegroPeriodId, setReintegroPeriodId] = useState('');
+  const [reintegroSubmitting, setReintegroSubmitting] = useState(false);
+  const [reintegroError, setReintegroError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -325,22 +338,40 @@ export function Fondos() {
                       {formatMoney(s.amount.amount, s.amount.currency)} · {natureLabel(s.nature)} · {s.concept}
                     </p>
                   </div>
-                  {revertFor === s.id ? (
-                    <span className="text-sm font-semibold text-finMuted">Reversión…</span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRevertFor(s.id);
-                        setRevertReason('');
-                        setRevertDate(today());
-                        setRevertError(null);
-                      }}
-                      className="min-h-12 rounded-lg border border-finBorder px-3 text-base font-semibold text-finDanger hover:bg-finDanger/10"
-                    >
-                      Revertir
-                    </button>
-                  )}
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {revertFor === s.id ? (
+                      <span className="text-sm font-semibold text-finMuted">Reversión…</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRevertFor(s.id);
+                          setRevertReason('');
+                          setRevertDate(today());
+                          setRevertError(null);
+                        }}
+                        className="min-h-12 rounded-lg border border-finBorder px-3 text-base font-semibold text-finDanger hover:bg-finDanger/10"
+                      >
+                        Revertir
+                      </button>
+                    )}
+                    {reintegrable(s.nature) && reintegroFor !== s.id && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReintegroFor(s.id);
+                          setReintegroAccountId('');
+                          setReintegroAmount('');
+                          setReintegroDate(today());
+                          setReintegroPeriodId(payload.periods?.[0]?.id ?? '');
+                          setReintegroError(null);
+                        }}
+                        className="min-h-12 rounded-lg border border-finBorder px-3 text-base font-semibold text-finAccent hover:bg-finAccent/10"
+                      >
+                        Reintegrar
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {revertFor === s.id && (
@@ -385,6 +416,79 @@ export function Fondos() {
                       <button
                         type="button"
                         onClick={() => setRevertFor(null)}
+                        className="min-h-12 rounded-lg border border-finBorder px-4 py-3 text-base font-semibold text-finMuted hover:text-finText"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {reintegroFor === s.id && (
+                  <form
+                    className="mt-3 space-y-3 border-t border-finBorder pt-3"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setReintegroError(null);
+                      setReintegroSubmitting(true);
+                      const token = await getFinanzasAccessToken();
+                      const res = await fetch('/api/finanzas/fondos/reintegro', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token ?? ''}` },
+                        body: JSON.stringify({
+                          settlementId: s.id,
+                          accountId: reintegroAccountId,
+                          amount: reintegroAmount,
+                          effectiveDate: reintegroDate,
+                          periodId: reintegroPeriodId,
+                        }),
+                      });
+                      setReintegroSubmitting(false);
+                      if (res.ok) {
+                        setReintegroFor(null);
+                        loadHistorial();
+                      } else {
+                        const err = await res.json().catch(() => null);
+                        setReintegroError(err?.message || 'No se pudo reintegrar.');
+                      }
+                    }}
+                  >
+                    {field('Cuenta (a dónde entra)', (
+                      <select className={inputClass} value={reintegroAccountId} onChange={(e) => setReintegroAccountId(e.target.value)} required>
+                        <option value="">Elegí…</option>
+                        {payload.accounts.map((a) => (
+                          <option key={a.id} value={a.id}>{a.name}</option>
+                        ))}
+                      </select>
+                    ))}
+                    {field('Monto', (
+                      <input className={inputClass} type="number" min="0" step="0.01" inputMode="decimal" value={reintegroAmount} onChange={(e) => setReintegroAmount(e.target.value)} required />
+                    ))}
+                    {field('Fecha', (
+                      <input className={inputClass} type="date" value={reintegroDate} onChange={(e) => setReintegroDate(e.target.value)} required />
+                    ))}
+                    {field('Período', (
+                      <select className={inputClass} value={reintegroPeriodId} onChange={(e) => setReintegroPeriodId(e.target.value)} required>
+                        <option value="">Elegí…</option>
+                        {payload.periods.map((p) => (
+                          <option key={p.id} value={p.id}>{p.code}</option>
+                        ))}
+                      </select>
+                    ))}
+                    {reintegroError && (
+                      <p role="alert" className="rounded-lg bg-finDanger/10 px-3 py-2 text-base text-finDanger">{reintegroError}</p>
+                    )}
+                    <div className="flex gap-2">
+                      <button
+                        type="submit"
+                        disabled={reintegroSubmitting || !reintegroAccountId || !Number(reintegroAmount) || !reintegroPeriodId}
+                        className="min-h-12 flex-1 rounded-lg bg-finAccent px-4 py-3 text-base font-semibold text-white transition-colors hover:bg-finAccentHover disabled:opacity-50"
+                      >
+                        {reintegroSubmitting ? 'Reintegrando…' : 'Confirmar reintegro'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReintegroFor(null)}
                         className="min-h-12 rounded-lg border border-finBorder px-4 py-3 text-base font-semibold text-finMuted hover:text-finText"
                       >
                         Cancelar

@@ -901,6 +901,15 @@ export class SupabaseAuditQueryRepository implements AuditQueryRepository {
       .order('occurred_at', { ascending: false });
     return (data ?? []).map((e) => mapAuditEvent(e as DbRow));
   }
+
+  async findAll() {
+    const { data } = await this.supabase
+      .from('audit_events')
+      .select('*')
+      .order('occurred_at', { ascending: false })
+      .limit(500);
+    return (data ?? []).map((e) => mapAuditEvent(e as DbRow));
+  }
 }
 
 export class SupabaseJournalEntryQueryRepository implements JournalEntryQueryRepository {

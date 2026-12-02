@@ -1,6 +1,7 @@
 import type {
   RegisterCurrentAccountWithdrawalCommand,
   RegisterExternalPaymentCommand,
+  RegisterReimbursementCommand,
   ReverseSettlementCommand,
 } from '../application/external-settlements-service';
 import type { ExternalSettlementNature } from '../domain/external-settlements';
@@ -177,4 +178,36 @@ export async function handleReversarFondo(
   }
 
   return json(200, { settlement: result.value });
+}
+
+/**
+ * Reintegro: un tercero (MARI) devuelve dinero que el dueño había pagado por el
+ * negocio (PRESTAMO o CUENTA_CORRIENTE). Delega en registerReimbursement.
+ */
+export async function handleReintegro(
+  container: FinanzasContainer,
+  token: string | null,
+  body: unknown
+): Promise<Response> {
+  const userId = await resolveActor(container.supabase, token);
+  if (!userId) return json(401, { error: 'UNAUTHENTICATED' });
+
+  const b = (body ?? {}) as Record<string, unknown>;
+  const currency: Currency = b.currency === 'USD' ? 'USD' : 'ARS';
+  const command: RegisterReimbursementCommand = {
+    settlementId: String(b.settlementId ?? ''),
+    accountId: String(b.accountId ?? ''),
+    amount: { amount: String(b.amount ?? ''), currency },
+    effectiveDate: String(b.effectiveDate ?? ''),
+    periodId: String(b.periodId ?? ''),
+  };
+
+  const ctx = commandContext(userId, crypto.randomUUID());
+  const result = await container.settlements.registerReimbursement(ctx, command);
+
+  if (!result.ok) {
+    return json(statusFor(result.error.code), { error: result.error.code, message: result.error.message });
+  }
+
+  return json(201, { settlement: result.value });
 }

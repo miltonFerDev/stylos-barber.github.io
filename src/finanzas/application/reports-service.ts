@@ -29,6 +29,7 @@ import type { CommandContext, Currency, Money, Result } from '../domain/types';
 
 export type AuditQueryRepository = {
   findByEntity(entityType: string, entityId: string): Promise<AuditEvent[]>;
+  findAll(): Promise<AuditEvent[]>;
 };
 
 export type JournalEntryQueryRepository = {
@@ -61,6 +62,7 @@ export type ObligationLine = {
   isOverdue: boolean;
   priority: ObligationPriority;
   expectedPaymentDate: string | null;
+  isEstimated: boolean;
 };
 
 export type ObligationsReport = {
@@ -87,6 +89,10 @@ export type PayableObligationsReport = {
 export type AuditHistoryReport = {
   entityType: string;
   entityId: string;
+  events: AuditEvent[];
+};
+
+export type AuditLogReport = {
   events: AuditEvent[];
 };
 
@@ -185,6 +191,7 @@ export class ReportsService {
       isOverdue: isOverdue(obligation, ctx.now),
       priority: obligation.priority,
       expectedPaymentDate: obligation.expectedPaymentDate,
+      isEstimated: obligation.isEstimated,
     }));
 
     return {
@@ -263,6 +270,14 @@ export class ReportsService {
       ok: true,
       value: { entityType: command.entityType, entityId: command.entityId, events },
     };
+  }
+
+  async auditLog(ctx: CommandContext): Promise<Result<AuditLogReport>> {
+    const authorized = await this.dependencies.authorize(ctx, 'VIEW_AUDIT');
+    if (!authorized.ok) return authorized;
+
+    const events = await this.dependencies.auditHistory.findAll();
+    return { ok: true, value: { events } };
   }
 
   async incomeStatement(ctx: CommandContext, command: IncomeStatementCommand): Promise<Result<IncomeStatement>> {

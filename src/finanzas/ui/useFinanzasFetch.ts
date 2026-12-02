@@ -8,9 +8,10 @@ export type FetchStatus = 'loading' | 'unauthenticated' | 'error' | 'ready';
  * y pedir el endpoint server-side. Los datos financieros nunca se consultan a
  * Supabase desde la UI; solo se usa la sesión para armar el Bearer.
  */
-export function useFinanzasFetch<T>(path: string): { status: FetchStatus; data: T | null } {
+export function useFinanzasFetch<T>(path: string): { status: FetchStatus; data: T | null; reload: () => void } {
   const [status, setStatus] = useState<FetchStatus>('loading');
   const [data, setData] = useState<T | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +44,9 @@ export function useFinanzasFetch<T>(path: string): { status: FetchStatus; data: 
     return () => {
       cancelled = true;
     };
-  }, [path]);
+  }, [path, refreshKey]);
 
-  return { status, data };
+  const reload = () => setRefreshKey((k) => k + 1);
+
+  return { status, data, reload };
 }

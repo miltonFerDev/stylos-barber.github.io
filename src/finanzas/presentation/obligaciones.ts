@@ -49,3 +49,55 @@ export async function handleCreateObligacion(
 
   return json(201, { obligation: result.value });
 }
+
+/**
+ * Anula una obligación activa (motivo obligatorio). Delega en annulObligation.
+ */
+export async function handleAnularObligacion(
+  container: FinanzasContainer,
+  token: string | null,
+  obligationId: string,
+  body: unknown
+): Promise<Response> {
+  const userId = await resolveActor(container.supabase, token);
+  if (!userId) return json(401, { error: 'UNAUTHENTICATED' });
+
+  const b = (body ?? {}) as Record<string, unknown>;
+  const ctx = commandContext(userId, crypto.randomUUID());
+  const result = await container.obligations.annulObligation(ctx, {
+    obligationId,
+    reason: String(b.reason ?? ''),
+  });
+
+  if (!result.ok) {
+    return json(mapStatus(result.error.code), { error: result.error.code, message: result.error.message });
+  }
+
+  return json(200, { obligation: result.value });
+}
+
+/**
+ * Fija el monto definitivo de una obligación estimada. Delega en confirmDefinitiveAmount.
+ */
+export async function handleConfirmarObligacion(
+  container: FinanzasContainer,
+  token: string | null,
+  obligationId: string,
+  body: unknown
+): Promise<Response> {
+  const userId = await resolveActor(container.supabase, token);
+  if (!userId) return json(401, { error: 'UNAUTHENTICATED' });
+
+  const b = (body ?? {}) as Record<string, unknown>;
+  const ctx = commandContext(userId, crypto.randomUUID());
+  const result = await container.obligations.confirmDefinitiveAmount(ctx, {
+    obligationId,
+    finalAmount: { amount: String(b.amount ?? ''), currency: b.currency === 'USD' ? 'USD' : 'ARS' },
+  });
+
+  if (!result.ok) {
+    return json(mapStatus(result.error.code), { error: result.error.code, message: result.error.message });
+  }
+
+  return json(200, { obligation: result.value });
+}

@@ -37,6 +37,15 @@ const Comisiones = lazy(() =>
 const LibroDiario = lazy(() =>
   import('./LibroDiario').then((m) => ({ default: m.LibroDiario }))
 );
+const Periodos = lazy(() =>
+  import('./Periodos').then((m) => ({ default: m.Periodos }))
+);
+const Auditoria = lazy(() =>
+  import('./Auditoria').then((m) => ({ default: m.Auditoria }))
+);
+const Resultado = lazy(() =>
+  import('./Resultado').then((m) => ({ default: m.Resultado }))
+);
 
 const VIEW_KEYS: FinanzasView[] = [
   'tablero',
@@ -50,6 +59,9 @@ const VIEW_KEYS: FinanzasView[] = [
   'fondos',
   'inversiones',
   'libro',
+  'resultado',
+  'auditoria',
+  'periodos',
 ];
 
 // Convierte location.hash (#ingresos o #/ingresos) en una vista válida.
@@ -94,6 +106,12 @@ function renderView(v: FinanzasView) {
       return <Comisiones />;
     case 'libro':
       return <LibroDiario />;
+    case 'resultado':
+      return <Resultado />;
+    case 'auditoria':
+      return <Auditoria />;
+    case 'periodos':
+      return <Periodos />;
     case 'ingresos':
       return <Ingresos />;
   }

@@ -234,6 +234,9 @@ function createService(options: { authorize?: Authorizer } = {}) {
     async findByEntity(entityType, entityId) {
       return auditEvents.filter((e) => e.entityType === entityType && e.entityId === entityId);
     },
+    async findAll() {
+      return auditEvents;
+    },
   };
 
   const journalEntriesRepo: JournalEntryQueryRepository = {
