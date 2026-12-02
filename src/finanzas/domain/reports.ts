@@ -24,7 +24,9 @@ export function obligationAmount(obligation: Obligation): Money {
 }
 
 export function isOverdue(obligation: Obligation, at: string): boolean {
-  return REPORTABLE_OBLIGATION_STATUSES.includes(obligation.status) && obligation.dueDate < at;
+  // `at` puede venir como timestamp completo (ctx.now) o como fecha YYYY-MM-DD;
+  // comparamos solo la fecha para que "vence hoy" no cuente como vencida.
+  return REPORTABLE_OBLIGATION_STATUSES.includes(obligation.status) && obligation.dueDate < at.slice(0, 10);
 }
 
 export function summarizeByStatus(

@@ -107,6 +107,11 @@ describe('isOverdue', () => {
     expect(isOverdue(makeObligation({ status: 'PAGADA', dueDate: '2026-10-10' }), '2026-10-13')).toBe(false);
     expect(isOverdue(makeObligation({ status: 'ANULADA', dueDate: '2026-10-10' }), '2026-10-13')).toBe(false);
   });
+
+  it('no es vencida si vence el mismo día (at con timestamp completo)', () => {
+    expect(isOverdue(makeObligation({ status: 'PENDIENTE', dueDate: '2026-12-02' }), '2026-12-02T14:30:00.000Z')).toBe(false);
+    expect(isOverdue(makeObligation({ status: 'PENDIENTE', dueDate: '2026-12-01' }), '2026-12-02T14:30:00.000Z')).toBe(true);
+  });
 });
 
 describe('summarizeByStatus y overdueSummary', () => {
