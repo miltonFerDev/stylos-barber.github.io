@@ -158,7 +158,7 @@ export class OpeningService {
    * Sirve para corregir un saldo inicial mal cargado sin resetear la app.
    */
   async adjustBalance(ctx: CommandContext, command: AdjustBalanceCommand): Promise<Result<AdjustBalanceResult>> {
-    const authorized = await this.dependencies.authorize(ctx, 'INITIALIZE_APP');
+    const authorized = await this.dependencies.authorize(ctx, 'ADJUST_BALANCE');
     if (!authorized.ok) return authorized;
 
     if (command.effectiveDate.trim().length === 0 || command.periodId.trim().length === 0) {
