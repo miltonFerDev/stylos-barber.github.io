@@ -19,6 +19,7 @@ import { PermissionService, type Authorizer, type RoleRepository } from '../appl
 import { ReportsService } from '../application/reports-service';
 import { TransfersService, type TransferRepository } from '../application/transfers-service';
 import { RecaudacionesService, type RecaudacionRepository } from '../application/recaudaciones-service';
+import { TarjetasService, type TarjetaRepository } from '../application/tarjetas-service';
 import { ReserveFundsService, type ReserveFundRepository, type ReserveFundMovementRepository } from '../application/reserve-funds-service';
 import { createServerSupabaseClient } from '../repositories/supabase-server';
 import {
@@ -49,6 +50,7 @@ import {
   SupabaseReserveFundRepository,
   SupabaseReserveFundMovementRepository,
   SupabaseRecaudacionRepository,
+  SupabaseTarjetaRepository,
   SupabaseIncomeRecordRepository,
   SupabaseIncomeDistributionRepository,
   SupabaseCommissionRepository,
@@ -85,6 +87,8 @@ export type FinanzasContainer = {
   commissionsRepo: CommissionRepository;
   recaudaciones: RecaudacionesService;
   recaudacionesRepo: RecaudacionRepository;
+  tarjetas: TarjetasService;
+  tarjetasRepo: TarjetaRepository;
   opening: OpeningService;
   appSettings: AppSettingsRepository;
   periodsService: PeriodsService;
@@ -314,6 +318,20 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     recaudacionLedgerAccounts: { payable: '2.4', commission: '4.4' },
   });
 
+  const tarjetasRepo = new SupabaseTarjetaRepository(supabase);
+  const tarjetas = new TarjetasService({
+    tarjetas: tarjetasRepo,
+    movements,
+    masters,
+    periods,
+    journal,
+    authorize,
+    audit,
+    createId: () => crypto.randomUUID(),
+    tarjetasLedgerAccountId: '1.4',
+    incomeLedgerAccounts: { servicios: '4.1', productos: '4.2' },
+  });
+
   const appSettings = new SupabaseAppSettingsRepository(supabase);
 
   const periodsService = new PeriodsService({
@@ -363,6 +381,8 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     commissionsRepo,
     recaudaciones,
     recaudacionesRepo,
+    tarjetas,
+    tarjetasRepo,
     opening,
     appSettings,
     periodsService,

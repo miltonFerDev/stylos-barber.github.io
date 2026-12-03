@@ -26,3 +26,6 @@ pnpm-debug.log*
 
 # Vercel CLI local env (no commitear)
 .env.local
+
+# Exportes bancarios (dato sensible, no commitear)
+*.csv

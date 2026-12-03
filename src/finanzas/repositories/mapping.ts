@@ -6,6 +6,7 @@ import type { Category, ResultLine, Subcategory } from '../domain/categories';
 import type { DailyClosing, Reconciliation } from '../domain/closings';
 import type { CommissionPayment, CommissionPaymentDistribution, CommissionRecord } from '../domain/commissions';
 import type { Recaudacion } from '../domain/recaudaciones';
+import type { Tarjeta } from '../domain/tarjetas';
 import type { ExternalSettlement } from '../domain/external-settlements';
 import type { IncomeForecast } from '../domain/forecast';
 import type { IncomeDistribution, IncomeRecord } from '../domain/incomes';
@@ -388,6 +389,21 @@ export function mapRecaudacion(row: DbRow): Recaudacion {
     amount: dbToMoney(row.amount, row.currency as Currency),
     kind: row.kind as Recaudacion['kind'],
     status: row.status as Recaudacion['status'],
+    idempotencyKey: String(row.idempotency_key),
+    createdBy: asUserId(row.created_by),
+    createdAt: String(row.created_at),
+  };
+}
+
+export function mapTarjeta(row: DbRow): Tarjeta {
+  return {
+    id: String(row.id),
+    kind: row.kind as Tarjeta['kind'],
+    accountId: row.account_id == null ? null : String(row.account_id),
+    resultLineCode: row.result_line_code == null ? null : String(row.result_line_code),
+    effectiveDate: String(row.effective_date),
+    amount: dbToMoney(row.amount, row.currency as Currency),
+    status: row.status as Tarjeta['status'],
     idempotencyKey: String(row.idempotency_key),
     createdBy: asUserId(row.created_by),
     createdAt: String(row.created_at),

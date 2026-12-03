@@ -4,6 +4,7 @@ import type { AuditEventInput, AuditRecorder } from '../domain/audit';
 import type { Reconciliation } from '../domain/closings';
 import type { CommissionPayment, CommissionPaymentDistribution, CommissionRecord } from '../domain/commissions';
 import type { Recaudacion } from '../domain/recaudaciones';
+import type { Tarjeta } from '../domain/tarjetas';
 import type { ExternalSettlement } from '../domain/external-settlements';
 import type { IncomeForecast } from '../domain/forecast';
 import type { Investment, InvestmentEvaluation } from '../domain/investments';
@@ -24,6 +25,7 @@ import type { ReserveFundRepository, ReserveFundMovementRepository } from '../ap
 import type { ExternalSettlementRepository } from '../application/external-settlements-service';
 import type { CommissionRepository } from '../application/commissions-service';
 import type { RecaudacionRepository } from '../application/recaudaciones-service';
+import type { TarjetaRepository } from '../application/tarjetas-service';
 import type { InvestmentRepository, InvestmentEvaluationRepository } from '../application/investments-service';
 import type { RoleRepository } from '../application/permission-service';
 import type { PeriodRepository } from '../application/periods-service';
@@ -63,6 +65,7 @@ import {
   mapRecaudacion,
   mapResultLine,
   mapSubcategory,
+  mapTarjeta,
   mapTransfer,
   dbToMoney,
   moneyToDb,
@@ -808,6 +811,40 @@ export class SupabaseRecaudacionRepository implements RecaudacionRepository {
       created_at: recaudacion.createdAt,
     });
     return recaudacion;
+  }
+}
+
+// =====================================================
+// Tarjetas a liquidar
+// =====================================================
+export class SupabaseTarjetaRepository implements TarjetaRepository {
+  constructor(private readonly supabase: SupabaseClient) {}
+
+  async findAll() {
+    const { data } = await this.supabase.from('tarjetas').select('*').order('effective_date', { ascending: true });
+    return (data ?? []).map((t) => mapTarjeta(t as DbRow));
+  }
+
+  async findByIdempotencyKey(key: string) {
+    const { data } = await this.supabase.from('tarjetas').select('*').eq('idempotency_key', key).maybeSingle();
+    return data ? mapTarjeta(data as DbRow) : null;
+  }
+
+  async save(tarjeta: Tarjeta) {
+    await this.supabase.from('tarjetas').insert({
+      id: tarjeta.id,
+      kind: tarjeta.kind,
+      account_id: tarjeta.accountId,
+      result_line_code: tarjeta.resultLineCode,
+      effective_date: tarjeta.effectiveDate,
+      amount: moneyToDb(tarjeta.amount),
+      currency: tarjeta.amount.currency,
+      status: tarjeta.status,
+      idempotency_key: tarjeta.idempotencyKey,
+      created_by: tarjeta.createdBy,
+      created_at: tarjeta.createdAt,
+    });
+    return tarjeta;
   }
 }
 

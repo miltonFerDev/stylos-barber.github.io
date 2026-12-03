@@ -35,7 +35,9 @@ export type AuditAction =
   | 'FUND_ANNULLED'
   | 'BALANCE_ADJUSTED'
   | 'RECAUDACION_REGISTERED'
-  | 'RENDICION_REGISTERED';
+  | 'RENDICION_REGISTERED'
+  | 'TARJETA_VENTA'
+  | 'TARJETA_LIQUIDACION';
 
 export type AuditEvent = {
   id: string;
