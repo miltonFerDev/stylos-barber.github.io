@@ -272,6 +272,39 @@ describe('CommissionsService.registerCommissionDevengo', () => {
     expect(savedRecords).toHaveLength(1);
   });
 
+  it('permite volver a devengar tras revertir (un REVERTIDO no bloquea)', async () => {
+    const { service, savedRecords } = createService();
+
+    const reg = await service.registerCommissionDevengo(ctxFor('dev-1'), {
+      barberId: 'b1',
+      amount: { amount: '500.00', currency: 'ARS' },
+      effectiveDate: '2026-10-13',
+      periodId: 'period-1',
+    });
+    expect(reg.ok).toBe(true);
+    if (!reg.ok) return;
+
+    const rev = await service.reverseCommissionRecord(ctxFor('rev-1'), {
+      recordId: reg.value.id,
+      reason: 'Error de importe',
+      reversalDate: '2026-10-14',
+      periodId: 'period-1',
+    });
+    expect(rev.ok).toBe(true);
+
+    const reg2 = await service.registerCommissionDevengo(ctxFor('dev-2'), {
+      barberId: 'b1',
+      amount: { amount: '300.00', currency: 'ARS' },
+      effectiveDate: '2026-10-13',
+      periodId: 'period-1',
+    });
+    expect(reg2.ok).toBe(true);
+    if (!reg2.ok) return;
+    expect(reg2.value.id).not.toBe(reg.value.id);
+    expect(savedRecords).toHaveLength(2);
+    expect(reg2.value.status).toBe('CONFIRMADO');
+  });
+
   it('rechaza sin permiso', async () => {
     const denied: Authorizer = async () => ({
       ok: false,

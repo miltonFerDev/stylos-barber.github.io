@@ -97,15 +97,6 @@ export class CommissionsService {
     const authorized = await this.dependencies.authorize(ctx, 'REGISTER_COMMISSION');
     if (!authorized.ok) return authorized;
 
-    // Un devengo por barbero por día: key determinística para que el batch (o un
-    // retry) no duplique. El UNIQUE de idempotency_key refuerza la invariante.
-    const idempotencyKey = `commission:${command.effectiveDate}:${command.barberId}`;
-
-    const previous = await this.dependencies.commissions.findRecordByIdempotencyKey(idempotencyKey);
-    if (previous) {
-      return { ok: true, value: previous };
-    }
-
     const amount = validatePositiveAmount(command.amount);
     if (!amount.ok) return amount;
 
@@ -151,6 +142,22 @@ export class CommissionsService {
       };
     }
 
+    // Dedupe: un devengo CONFIRMADO por barbero y día. Un REVERTIDO no bloquea
+    // (permite volver a cargar tras una reversión).
+    const existing = await this.dependencies.commissions.findRecordsByBarber(command.barberId);
+    const confirmedSameDay = existing.find(
+      (r) => r.effectiveDate === command.effectiveDate && r.status === 'CONFIRMADO'
+    );
+    if (confirmedSameDay) {
+      return { ok: true, value: confirmedSameDay };
+    }
+
+    // Idempotencia de retry: misma request no duplica.
+    const previous = await this.dependencies.commissions.findRecordByIdempotencyKey(ctx.idempotencyKey);
+    if (previous) {
+      return { ok: true, value: previous };
+    }
+
     const zero: Money = { amount: '0.00', currency: command.amount.currency };
     const recordId = this.dependencies.createId();
 
@@ -175,7 +182,7 @@ export class CommissionsService {
       amount: command.amount,
       periodId: command.periodId,
       status: 'CONFIRMADO',
-      idempotencyKey,
+      idempotencyKey: ctx.idempotencyKey,
       createdBy: ctx.actorUserId,
       createdAt: ctx.now,
     };
