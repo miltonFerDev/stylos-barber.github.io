@@ -18,6 +18,7 @@ import { PeriodsService } from '../application/periods-service';
 import { PermissionService, type Authorizer, type RoleRepository } from '../application/permission-service';
 import { ReportsService } from '../application/reports-service';
 import { TransfersService, type TransferRepository } from '../application/transfers-service';
+import { RecaudacionesService, type RecaudacionRepository } from '../application/recaudaciones-service';
 import { ReserveFundsService, type ReserveFundRepository, type ReserveFundMovementRepository } from '../application/reserve-funds-service';
 import { createServerSupabaseClient } from '../repositories/supabase-server';
 import {
@@ -47,6 +48,7 @@ import {
   SupabaseTransferRepository,
   SupabaseReserveFundRepository,
   SupabaseReserveFundMovementRepository,
+  SupabaseRecaudacionRepository,
   SupabaseIncomeRecordRepository,
   SupabaseIncomeDistributionRepository,
   SupabaseCommissionRepository,
@@ -81,6 +83,8 @@ export type FinanzasContainer = {
   incomesRepo: IncomeRecordRepository;
   commissions: CommissionsService;
   commissionsRepo: CommissionRepository;
+  recaudaciones: RecaudacionesService;
+  recaudacionesRepo: RecaudacionRepository;
   opening: OpeningService;
   appSettings: AppSettingsRepository;
   periodsService: PeriodsService;
@@ -297,6 +301,19 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     commissionLedgerAccounts: { expense: '5.1', payable: '2.1.1' },
   });
 
+  const recaudacionesRepo = new SupabaseRecaudacionRepository(supabase);
+  const recaudaciones = new RecaudacionesService({
+    recaudaciones: recaudacionesRepo,
+    movements,
+    masters,
+    periods,
+    journal,
+    authorize,
+    audit,
+    createId: () => crypto.randomUUID(),
+    recaudacionLedgerAccounts: { payable: '2.4', commission: '4.4' },
+  });
+
   const appSettings = new SupabaseAppSettingsRepository(supabase);
 
   const periodsService = new PeriodsService({
@@ -344,6 +361,8 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     incomesRepo,
     commissions,
     commissionsRepo,
+    recaudaciones,
+    recaudacionesRepo,
     opening,
     appSettings,
     periodsService,

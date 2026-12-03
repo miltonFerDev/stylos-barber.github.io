@@ -33,7 +33,9 @@ export type AuditAction =
   | 'FUND_DEPOSIT'
   | 'FUND_WITHDRAW'
   | 'FUND_ANNULLED'
-  | 'BALANCE_ADJUSTED';
+  | 'BALANCE_ADJUSTED'
+  | 'RECAUDACION_REGISTERED'
+  | 'RENDICION_REGISTERED';
 
 export type AuditEvent = {
   id: string;

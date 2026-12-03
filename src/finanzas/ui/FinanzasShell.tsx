@@ -47,6 +47,9 @@ const Periodos = lazy(() =>
 const Cuentas = lazy(() =>
   import('./Cuentas').then((m) => ({ default: m.Cuentas }))
 );
+const Recaudaciones = lazy(() =>
+  import('./Recaudaciones').then((m) => ({ default: m.Recaudaciones }))
+);
 const Auditoria = lazy(() =>
   import('./Auditoria').then((m) => ({ default: m.Auditoria }))
 );
@@ -71,6 +74,7 @@ const VIEW_KEYS: FinanzasView[] = [
   'auditoria',
   'periodos',
   'cuentas',
+  'recaudaciones',
 ];
 
 // Convierte location.hash (#ingresos o #/ingresos) en una vista válida.
@@ -126,6 +130,8 @@ function renderView(v: FinanzasView) {
       return <Periodos />;
     case 'cuentas':
       return <Cuentas />;
+    case 'recaudaciones':
+      return <Recaudaciones />;
     case 'ingresos':
       return <Ingresos />;
   }

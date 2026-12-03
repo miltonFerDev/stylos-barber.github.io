@@ -5,6 +5,7 @@ import type { Attachment } from '../domain/attachments';
 import type { Category, ResultLine, Subcategory } from '../domain/categories';
 import type { DailyClosing, Reconciliation } from '../domain/closings';
 import type { CommissionPayment, CommissionPaymentDistribution, CommissionRecord } from '../domain/commissions';
+import type { Recaudacion } from '../domain/recaudaciones';
 import type { ExternalSettlement } from '../domain/external-settlements';
 import type { IncomeForecast } from '../domain/forecast';
 import type { IncomeDistribution, IncomeRecord } from '../domain/incomes';
@@ -376,6 +377,20 @@ export function mapCommissionPaymentDistribution(row: DbRow): CommissionPaymentD
     commissionPaymentId: String(row.commission_payment_id),
     accountId: String(row.account_id),
     amount: dbToMoney(row.amount, row.currency as Currency),
+  };
+}
+
+export function mapRecaudacion(row: DbRow): Recaudacion {
+  return {
+    id: String(row.id),
+    accountId: String(row.account_id),
+    effectiveDate: String(row.effective_date),
+    amount: dbToMoney(row.amount, row.currency as Currency),
+    kind: row.kind as Recaudacion['kind'],
+    status: row.status as Recaudacion['status'],
+    idempotencyKey: String(row.idempotency_key),
+    createdBy: asUserId(row.created_by),
+    createdAt: String(row.created_at),
   };
 }
 

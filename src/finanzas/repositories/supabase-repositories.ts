@@ -3,6 +3,7 @@ import type { AccountMovementRepository } from '../domain/account-movements';
 import type { AuditEventInput, AuditRecorder } from '../domain/audit';
 import type { Reconciliation } from '../domain/closings';
 import type { CommissionPayment, CommissionPaymentDistribution, CommissionRecord } from '../domain/commissions';
+import type { Recaudacion } from '../domain/recaudaciones';
 import type { ExternalSettlement } from '../domain/external-settlements';
 import type { IncomeForecast } from '../domain/forecast';
 import type { Investment, InvestmentEvaluation } from '../domain/investments';
@@ -22,6 +23,7 @@ import type { TransferRepository } from '../application/transfers-service';
 import type { ReserveFundRepository, ReserveFundMovementRepository } from '../application/reserve-funds-service';
 import type { ExternalSettlementRepository } from '../application/external-settlements-service';
 import type { CommissionRepository } from '../application/commissions-service';
+import type { RecaudacionRepository } from '../application/recaudaciones-service';
 import type { InvestmentRepository, InvestmentEvaluationRepository } from '../application/investments-service';
 import type { RoleRepository } from '../application/permission-service';
 import type { PeriodRepository } from '../application/periods-service';
@@ -58,6 +60,7 @@ import {
   mapPaymentApplication,
   mapPerson,
   mapReconciliation,
+  mapRecaudacion,
   mapResultLine,
   mapSubcategory,
   mapTransfer,
@@ -772,6 +775,39 @@ export class SupabaseCommissionRepository implements CommissionRepository {
   async updatePayment(payment: CommissionPayment) {
     await this.supabase.from('commission_payments').update({ status: payment.status }).eq('id', payment.id);
     return payment;
+  }
+}
+
+// =====================================================
+// Recaudaciones (estacionamiento medido)
+// =====================================================
+export class SupabaseRecaudacionRepository implements RecaudacionRepository {
+  constructor(private readonly supabase: SupabaseClient) {}
+
+  async findAll() {
+    const { data } = await this.supabase.from('recaudaciones').select('*').order('effective_date', { ascending: true });
+    return (data ?? []).map((r) => mapRecaudacion(r as DbRow));
+  }
+
+  async findByIdempotencyKey(key: string) {
+    const { data } = await this.supabase.from('recaudaciones').select('*').eq('idempotency_key', key).maybeSingle();
+    return data ? mapRecaudacion(data as DbRow) : null;
+  }
+
+  async save(recaudacion: Recaudacion) {
+    await this.supabase.from('recaudaciones').insert({
+      id: recaudacion.id,
+      account_id: recaudacion.accountId,
+      effective_date: recaudacion.effectiveDate,
+      amount: moneyToDb(recaudacion.amount),
+      currency: recaudacion.amount.currency,
+      kind: recaudacion.kind,
+      status: recaudacion.status,
+      idempotency_key: recaudacion.idempotencyKey,
+      created_by: recaudacion.createdBy,
+      created_at: recaudacion.createdAt,
+    });
+    return recaudacion;
   }
 }
 
