@@ -13,6 +13,8 @@ import type { JournalEntry } from '../../domain/journal';
 import type { AccountingPeriod } from '../../domain/periods';
 import type { Authorizer } from '../permission-service';
 import type { AuditEventInput, AuditRecorder } from '../../domain/audit';
+import type { ReserveFund, ReserveFundMovement } from '../../domain/reserve-funds';
+import type { ReserveFundRepository, ReserveFundMovementRepository } from '../reserve-funds-service';
 import type { CommandContext, UserId } from '../../domain/types';
 
 const userId = 'user-1' as UserId;
@@ -80,7 +82,7 @@ function movement(direction: 'IN' | 'OUT', amount: string): AccountMovement {
   };
 }
 
-function createService(options?: { movementsSeed?: AccountMovement[]; authorize?: Authorizer }) {
+function createService(options?: { movementsSeed?: AccountMovement[]; authorize?: Authorizer; reserved?: string }) {
   let nextId = 0;
   const createId = () => `id-${++nextId}`;
 
@@ -191,6 +193,35 @@ function createService(options?: { movementsSeed?: AccountMovement[]; authorize?
     },
   };
 
+  const funds: ReserveFundRepository = {
+    async findById(id) {
+      return id === 'fund-1' ? reserveFund('acc-1') : null;
+    },
+    async findAll() {
+      return options?.reserved ? [reserveFund('acc-1')] : [];
+    },
+    async save(fund) {
+      return fund;
+    },
+    async update(fund) {
+      return fund;
+    },
+  };
+  const fundMovements: ReserveFundMovementRepository = {
+    async findByFund() {
+      return options?.reserved ? [fundMovement(options.reserved)] : [];
+    },
+    async findAll() {
+      return options?.reserved ? [fundMovement(options.reserved)] : [];
+    },
+    async findByFundIdempotencyKey() {
+      return null;
+    },
+    async save(movement) {
+      return movement;
+    },
+  };
+
   return {
     service: new ClosingsService({
       closings,
@@ -203,12 +234,41 @@ function createService(options?: { movementsSeed?: AccountMovement[]; authorize?
       audit,
       createId,
       adjustmentLedgerAccounts: { shortfall: '5.10', surplus: '4.3' },
+      funds,
+      fundMovements,
     }),
     savedClosings,
     savedReconciliations,
     savedMovements,
     savedEntries,
     auditEvents,
+  };
+}
+
+function reserveFund(accountId: string): ReserveFund {
+  return {
+    id: 'fund-1',
+    accountId,
+    name: 'Sueldos',
+    currency: 'ARS',
+    status: 'ACTIVO',
+    createdBy: userId,
+    createdAt: ctx.now,
+  };
+}
+
+function fundMovement(amount: string): ReserveFundMovement {
+  return {
+    id: 'fm-1',
+    fundId: 'fund-1',
+    effectiveDate: '2026-10-13',
+    amount: { amount, currency: 'ARS' },
+    direction: 'IN',
+    sourceDocumentType: 'manual',
+    sourceDocumentId: null,
+    idempotencyKey: 'fm-key',
+    createdBy: userId,
+    createdAt: ctx.now,
   };
 }
 
@@ -247,6 +307,26 @@ describe('ClosingsService.registerDailyClosing', () => {
     expect(savedReconciliations[0].status).toBe('PENDIENTE');
     expect(savedReconciliations[0].isShortfall).toBe(true);
     expect(savedReconciliations[0].difference).toEqual({ amount: '200.00', currency: 'ARS' });
+  });
+
+  it('descuenta el apartado del teórico (el real es el libre)', async () => {
+    const { service, savedReconciliations } = createService({
+      movementsSeed: [movement('IN', '2365537.34')],
+      reserved: '1766791.34',
+    });
+
+    const result = await service.registerDailyClosing(ctx, {
+      accountId: 'acc-1',
+      closingDate: '2026-10-13',
+      periodId: 'period-1',
+      realBalance: { amount: '598714.00', currency: 'ARS' },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(savedReconciliations).toHaveLength(1);
+    // teórico libre = 2365537.34 − 1766791.34 = 598746.00 → faltante 32.00 (no el apartado)
+    expect(savedReconciliations[0].difference).toEqual({ amount: '32.00', currency: 'ARS' });
+    expect(savedReconciliations[0].isShortfall).toBe(true);
   });
 
   it('rechaza cuenta no conciliable', async () => {

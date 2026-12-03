@@ -13,9 +13,11 @@ import type { JournalLineDraft } from '../domain/journal';
 import { isCurrentAt } from '../domain/masters';
 import { toMinor } from '../domain/money';
 import { isPeriodOpen } from '../domain/periods';
+import { activeReservedByAccount } from '../domain/reserve-funds';
 import type { AccountingPeriodRepository, JournalService } from './journal-service';
 import type { MasterRepository } from './master-data-service';
 import type { Authorizer } from './permission-service';
+import type { ReserveFundRepository, ReserveFundMovementRepository } from './reserve-funds-service';
 import type { CommandContext, Money, Result } from '../domain/types';
 
 export type RegisterDailyClosingCommand = {
@@ -55,6 +57,8 @@ export type ClosingsServiceDependencies = {
   audit: AuditRecorder;
   createId: () => string;
   adjustmentLedgerAccounts: { shortfall: string; surplus: string };
+  funds?: ReserveFundRepository;
+  fundMovements?: ReserveFundMovementRepository;
 };
 
 export class ClosingsService {
@@ -109,7 +113,18 @@ export class ClosingsService {
     }
 
     const movements = await this.dependencies.movements.findByAccount(account.id);
-    const theoreticalMinor = movementNet(movements);
+    let reservedMinor = 0n;
+    if (this.dependencies.funds && this.dependencies.fundMovements) {
+      const [funds, fundMovements] = await Promise.all([
+        this.dependencies.funds.findAll(),
+        this.dependencies.fundMovements.findAll(),
+      ]);
+      reservedMinor = activeReservedByAccount(funds, fundMovements).get(account.id) ?? 0n;
+    }
+    // El "real" que se cuenta es el disponible (libre): se compara contra el
+    // teórico también en libre (saldo total − apartado) para que el apartado
+    // no aparezca como faltante.
+    const theoreticalMinor = movementNet(movements) - reservedMinor;
     const realMinor = toMinor(command.realBalance);
 
     const closing: DailyClosing = {

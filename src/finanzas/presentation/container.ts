@@ -183,6 +183,8 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     audit,
     createId: () => crypto.randomUUID(),
     adjustmentLedgerAccounts: { shortfall: '5.10', surplus: '4.3' },
+    funds: reserveFundsRepo,
+    fundMovements: reserveFundMovementsRepo,
   });
 
   const capex: CapexConfig = {
