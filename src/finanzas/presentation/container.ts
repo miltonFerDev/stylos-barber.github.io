@@ -294,6 +294,7 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     incomeLedgerAccounts: { servicios: '4.1', productos: '4.2' },
     tarjetas: tarjetasRepo,
     tarjetasLedgerAccountId: '1.4',
+    iibb: { rateBps: 250, ledgerAccountId: '1.5' },
   });
 
   const commissions = new CommissionsService({

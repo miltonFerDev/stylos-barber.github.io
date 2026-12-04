@@ -3,6 +3,7 @@ import type { AuditRecorder } from '../domain/audit';
 import { domainError } from '../domain/errors';
 import {
   distributionsMatchIncome,
+  splitIibb,
   totalIncomeMinor,
   type IncomeDistribution,
   type IncomeRecord,
@@ -61,6 +62,7 @@ export type IncomesServiceDependencies = {
   incomeLedgerAccounts: { servicios: string; productos: string };
   tarjetas: TarjetaRepository;
   tarjetasLedgerAccountId: string;
+  iibb: { rateBps: number; ledgerAccountId: string };
 };
 
 export class IncomesService {
@@ -153,11 +155,14 @@ export class IncomesService {
       const account = await this.dependencies.masters.findById('ACCOUNT', distribution.accountId);
       if (!account || account.entityType !== 'ACCOUNT') continue;
 
-      debitLines.push({
-        ledgerAccountId: account.ledgerAccountId,
-        debit: distribution.amount,
-        credit: zero,
-      });
+      if (account.kind === 'BILLETERA') {
+        // Mercado Pago retiene 2,5% de IIBB (SIRCUPA): va a un activo, no a la billetera.
+        const split = splitIibb(distribution.amount, this.dependencies.iibb.rateBps);
+        debitLines.push({ ledgerAccountId: account.ledgerAccountId, debit: split.net, credit: zero });
+        debitLines.push({ ledgerAccountId: this.dependencies.iibb.ledgerAccountId, debit: split.retention, credit: zero });
+      } else {
+        debitLines.push({ ledgerAccountId: account.ledgerAccountId, debit: distribution.amount, credit: zero });
+      }
     }
 
     // La parte pagada con tarjeta va a "Tarjetas a liquidar" (activo), no a una cuenta de caja/banco.
@@ -199,11 +204,12 @@ export class IncomesService {
     if (!entryResult.ok) return entryResult;
 
     for (const distribution of command.distributions) {
+      const netAmount = await this.netMovementAmount(distribution.accountId, distribution.amount);
       await this.dependencies.movements.save({
         id: this.dependencies.createId(),
         accountId: distribution.accountId,
         effectiveDate: command.effectiveDate,
-        amount: distribution.amount,
+        amount: netAmount,
         direction: 'IN',
         sourceDocumentType: 'income_record',
         sourceDocumentId: incomeId,
@@ -312,11 +318,12 @@ export class IncomesService {
 
     const distributions = await this.dependencies.distributions.findByIncomeRecord(income.id);
     for (const distribution of distributions) {
+      const netAmount = await this.netMovementAmount(distribution.accountId, distribution.amount);
       await this.dependencies.movements.save({
         id: this.dependencies.createId(),
         accountId: distribution.accountId,
         effectiveDate: command.reversalDate,
-        amount: distribution.amount,
+        amount: netAmount,
         direction: 'OUT',
         sourceDocumentType: 'income_record_reversal',
         sourceDocumentId: income.id,
@@ -345,5 +352,17 @@ export class IncomesService {
     });
 
     return { ok: true, value: updatedIncome };
+  }
+
+  /**
+   * Neto que realmente entra a la cuenta: para Mercado Pago es el monto menos la
+   * retención de IIBB (el bruto nunca toca la billetera). Para el resto, es el total.
+   */
+  private async netMovementAmount(accountId: string, amount: Money): Promise<Money> {
+    const account = await this.dependencies.masters.findById('ACCOUNT', accountId);
+    if (account?.entityType === 'ACCOUNT' && account.kind === 'BILLETERA') {
+      return splitIibb(amount, this.dependencies.iibb.rateBps).net;
+    }
+    return amount;
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distributionsMatchIncome, totalIncomeMinor } from '../incomes';
+import { distributionsMatchIncome, splitIibb, totalIncomeMinor } from '../incomes';
 import type { Money } from '../types';
 
 describe('totalIncomeMinor', () => {
@@ -53,5 +53,21 @@ describe('distributionsMatchIncome', () => {
         { amount: '30.00', currency: 'ARS' }
       )
     ).toBe(false);
+  });
+});
+
+describe('splitIibb', () => {
+  const cien: Money = { amount: '100.00', currency: 'ARS' };
+
+  it('retiene 2,5% (250 bps) y el neto completa el total', () => {
+    const { net, retention } = splitIibb(cien, 250);
+    expect(net.amount).toBe('97.50');
+    expect(retention.amount).toBe('2.50');
+  });
+
+  it('el neto más la retención es exactamente el total (sin perder centavos)', () => {
+    const odd: Money = { amount: '19.00', currency: 'ARS' };
+    const { net, retention } = splitIibb(odd, 250);
+    expect(Number(net.amount) + Number(retention.amount)).toBe(19.0);
   });
 });

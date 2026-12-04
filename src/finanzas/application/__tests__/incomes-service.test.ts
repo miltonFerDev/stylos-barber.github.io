@@ -227,6 +227,7 @@ function createService(options?: { authorize?: Authorizer }) {
       incomeLedgerAccounts: { servicios: '4.1', productos: '4.2' },
       tarjetas,
       tarjetasLedgerAccountId: '1.4',
+      iibb: { rateBps: 250, ledgerAccountId: '1.5' },
     }),
     savedIncomes,
     savedDistributions,
@@ -263,13 +264,16 @@ describe('IncomesService.registerDailyIncome', () => {
 
     expect(savedEntries).toHaveLength(1);
     const entry = savedEntries[0];
-    expect(entry.lines).toHaveLength(4);
+    expect(entry.lines).toHaveLength(5);
     expect(entry.lines[0].ledgerAccountId).toBe('1.1.1');
     expect(entry.lines[1].ledgerAccountId).toBe('1.1.3');
-    expect(entry.lines[2].ledgerAccountId).toBe('4.1');
-    expect(entry.lines[2].credit.amount).toBe('80.00');
-    expect(entry.lines[3].ledgerAccountId).toBe('4.2');
-    expect(entry.lines[3].credit.amount).toBe('20.00');
+    expect(entry.lines[1].debit.amount).toBe('39.00'); // MP neto (40 − 2,5% IIBB)
+    expect(entry.lines[2].ledgerAccountId).toBe('1.5');
+    expect(entry.lines[2].debit.amount).toBe('1.00');
+    expect(entry.lines[3].ledgerAccountId).toBe('4.1');
+    expect(entry.lines[3].credit.amount).toBe('80.00');
+    expect(entry.lines[4].ledgerAccountId).toBe('4.2');
+    expect(entry.lines[4].credit.amount).toBe('20.00');
 
     expect(auditEvents.some(e => e.action === 'INCOME_CREATED')).toBe(true);
   });
@@ -306,6 +310,35 @@ describe('IncomesService.registerDailyIncome', () => {
     expect(savedTarjetas[0].kind).toBe('VENTA');
     expect(savedTarjetas[0].amount.amount).toBe('40.00');
     expect(savedTarjetas[0].idempotencyKey).toBe(`${ctx.idempotencyKey}:card`);
+  });
+
+  it('retiene 2,5% de IIBB a Mercado Pago (neto a la billetera + activo IIBB)', async () => {
+    const { service, savedMovements, savedEntries } = createService();
+
+    const result = await service.registerDailyIncome(ctx, {
+      effectiveDate: '2026-10-13',
+      periodId: 'period-1',
+      serviceAmount: { amount: '100.00', currency: 'ARS' },
+      productAmount: { amount: '0.00', currency: 'ARS' },
+      distributions: [{ accountId: 'acc-2', amount: { amount: '100.00', currency: 'ARS' } }],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    // La billetera recibe solo el neto.
+    expect(savedMovements).toHaveLength(1);
+    expect(savedMovements[0].accountId).toBe('acc-2');
+    expect(savedMovements[0].amount.amount).toBe('97.50');
+
+    const entry = savedEntries[0];
+    expect(entry.lines).toHaveLength(3);
+    expect(entry.lines[0].ledgerAccountId).toBe('1.1.3');
+    expect(entry.lines[0].debit.amount).toBe('97.50');
+    expect(entry.lines[1].ledgerAccountId).toBe('1.5');
+    expect(entry.lines[1].debit.amount).toBe('2.50');
+    expect(entry.lines[2].ledgerAccountId).toBe('4.1');
+    expect(entry.lines[2].credit.amount).toBe('100.00');
   });
 
   it('rechaza distribuciones que no suman el ingreso', async () => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getFinanzasAccessToken } from '../presentation/client';
 
-type Account = { id: string; name: string };
+type Account = { id: string; name: string; kind: string };
 type Period = { id: string; code: string; startsOn: string; endsOn: string };
 type IngresosPayload = { accounts: Account[]; periods: Period[] };
 
@@ -271,7 +271,10 @@ export function Ingresos() {
           <div className="space-y-3">
             {payload.accounts.map((a) => (
               <div key={a.id}>
-                <label className="mb-1 block text-sm font-medium text-finText">{a.name} (ARS)</label>
+                <label className="mb-1 block text-sm font-medium text-finText">
+                  {a.name} (ARS)
+                  {a.kind === 'BILLETERA' && <span className="ml-1 text-finMuted">· retiene 2,5% IIBB</span>}
+                </label>
                 <input
                   className={inputClass}
                   type="number"
