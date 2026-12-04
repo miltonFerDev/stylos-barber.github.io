@@ -22,7 +22,6 @@ export type RegisterVentaTarjetaCommand = {
 };
 
 export type RegisterLiquidacionTarjetaCommand = {
-  accountId: string;
   amount: Money;
   effectiveDate: string;
   periodId: string;
@@ -44,6 +43,7 @@ export type TarjetasServiceDependencies = {
   audit: AuditRecorder;
   createId: () => string;
   tarjetasLedgerAccountId: string;
+  tarjetaLiquidacionAccountId: string;
   incomeLedgerAccounts: { servicios: string; productos: string };
 };
 
@@ -137,7 +137,7 @@ export class TarjetasService {
     const previous = await this.dependencies.tarjetas.findByIdempotencyKey(ctx.idempotencyKey);
     if (previous) return { ok: true, value: previous };
 
-    if (command.accountId.trim().length === 0 || command.effectiveDate.trim().length === 0 || command.periodId.trim().length === 0) {
+    if (command.effectiveDate.trim().length === 0 || command.periodId.trim().length === 0) {
       return { ok: false, error: domainError('MISSING_REQUIRED_FIELD', 'Faltan campos obligatorios.', true) };
     }
     const amountMinor = toMinor(command.amount);
@@ -145,9 +145,9 @@ export class TarjetasService {
       return { ok: false, error: domainError('VALIDATION_FAILED', 'El importe debe ser mayor a cero.', true) };
     }
 
-    const account = await this.dependencies.masters.findById('ACCOUNT', command.accountId);
+    const account = await this.dependencies.masters.findById('ACCOUNT', this.dependencies.tarjetaLiquidacionAccountId);
     if (!account || account.entityType !== 'ACCOUNT') {
-      return { ok: false, error: domainError('MASTER_NOT_FOUND', 'La cuenta no existe.', true, { accountId: command.accountId }) };
+      return { ok: false, error: domainError('MASTER_NOT_FOUND', 'La cuenta no existe.', true, { accountId: this.dependencies.tarjetaLiquidacionAccountId }) };
     }
     if (account.ownership !== 'PROPIA' || !account.isAvailable || !isCurrentAt(account, ctx.now)) {
       return { ok: false, error: domainError('ACCOUNT_NOT_AVAILABLE', 'La cuenta no esta disponible.', true, { accountId: account.id }) };

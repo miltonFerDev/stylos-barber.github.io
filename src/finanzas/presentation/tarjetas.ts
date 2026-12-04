@@ -77,7 +77,6 @@ export async function handleRegistrarLiquidacion(
   const b = (body ?? {}) as Record<string, unknown>;
   const currency: Currency = b.currency === 'USD' ? 'USD' : 'ARS';
   const command: RegisterLiquidacionTarjetaCommand = {
-    accountId: String(b.accountId ?? ''),
     amount: { amount: String(b.amount ?? ''), currency },
     effectiveDate: String(b.effectiveDate ?? ''),
     periodId: String(b.periodId ?? ''),

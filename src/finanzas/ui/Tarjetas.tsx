@@ -36,7 +36,6 @@ export function Tarjetas() {
   const [ventaPeriodId, setVentaPeriodId] = useState('');
 
   // Liquidación
-  const [liqAccountId, setLiqAccountId] = useState('');
   const [liqAmount, setLiqAmount] = useState('');
   const [liqDate, setLiqDate] = useState(today());
   const [liqPeriodId, setLiqPeriodId] = useState('');
@@ -146,16 +145,10 @@ export function Tarjetas() {
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            submit('/api/finanzas/tarjetas/liquidar', { accountId: liqAccountId, amount: liqAmount, currency: 'ARS', effectiveDate: liqDate, periodId: liqPeriodId }, 'Liquidación registrada.')
+            submit('/api/finanzas/tarjetas/liquidar', { amount: liqAmount, currency: 'ARS', effectiveDate: liqDate, periodId: liqPeriodId }, 'Liquidación registrada.')
               .then(() => setLiqAmount(''));
           }}
         >
-          {field('Cuenta de destino', (
-            <select className={inputClass} value={liqAccountId} onChange={(e) => setLiqAccountId(e.target.value)} required>
-              <option value="">Elegí…</option>
-              {payload.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-          ))}
           {field('Monto liquidado', (
             <input className={inputClass} type="number" min="0" step="0.01" inputMode="decimal" max={Number(payload.pending.amount)} value={liqAmount} onChange={(e) => setLiqAmount(e.target.value)} required />
           ))}
@@ -167,7 +160,7 @@ export function Tarjetas() {
               </select>
             ))}
           </div>
-          <button type="submit" disabled={submitting || !liqAccountId || !(Number(liqAmount) > 0)} className="min-h-12 w-full rounded-lg bg-finAccent px-4 py-3 text-base font-semibold text-white hover:bg-finAccentHover disabled:opacity-50">
+          <button type="submit" disabled={submitting || !(Number(liqAmount) > 0)} className="min-h-12 w-full rounded-lg bg-finAccent px-4 py-3 text-base font-semibold text-white hover:bg-finAccentHover disabled:opacity-50">
             {submitting ? 'Guardando…' : 'Liquidar'}
           </button>
         </form>

@@ -120,6 +120,7 @@ function createService() {
     audit: { record: async () => {} },
     createId: () => 'id',
     tarjetasLedgerAccountId: '1.4',
+    tarjetaLiquidacionAccountId: 'acc-1',
     incomeLedgerAccounts: { servicios: '4.1', productos: '4.2' },
   });
 
@@ -163,7 +164,6 @@ describe('TarjetasService.registerLiquidacion', () => {
     });
 
     const over = await service.registerLiquidacion({ ...ctx, idempotencyKey: 'tar-2' }, {
-      accountId: 'acc-1',
       amount: { amount: '20000.00', currency: 'ARS' },
       effectiveDate: '2026-12-05',
       periodId: 'p1',
@@ -171,7 +171,6 @@ describe('TarjetasService.registerLiquidacion', () => {
     expect(over.ok).toBe(false);
 
     const ok = await service.registerLiquidacion({ ...ctx, idempotencyKey: 'tar-3' }, {
-      accountId: 'acc-1',
       amount: { amount: '19000.00', currency: 'ARS' },
       effectiveDate: '2026-12-05',
       periodId: 'p1',

@@ -329,6 +329,7 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     audit,
     createId: () => crypto.randomUUID(),
     tarjetasLedgerAccountId: '1.4',
+    tarjetaLiquidacionAccountId: 'aaaaaaaa-0000-4000-8000-000000000007', // BaPro MILTON (cuenta de liquidación de tarjetas)
     incomeLedgerAccounts: { servicios: '4.1', productos: '4.2' },
   });
 
