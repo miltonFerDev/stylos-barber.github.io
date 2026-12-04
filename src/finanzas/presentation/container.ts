@@ -278,6 +278,8 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     createId: () => crypto.randomUUID(),
   });
 
+  const tarjetasRepo = new SupabaseTarjetaRepository(supabase);
+
   const incomes = new IncomesService({
     incomes: incomesRepo,
     distributions: new SupabaseIncomeDistributionRepository(supabase),
@@ -290,6 +292,8 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     audit,
     createId: () => crypto.randomUUID(),
     incomeLedgerAccounts: { servicios: '4.1', productos: '4.2' },
+    tarjetas: tarjetasRepo,
+    tarjetasLedgerAccountId: '1.4',
   });
 
   const commissions = new CommissionsService({
@@ -318,7 +322,6 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     recaudacionLedgerAccounts: { payable: '2.4', commission: '4.4' },
   });
 
-  const tarjetasRepo = new SupabaseTarjetaRepository(supabase);
   const tarjetas = new TarjetasService({
     tarjetas: tarjetasRepo,
     movements,
@@ -330,7 +333,6 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     createId: () => crypto.randomUUID(),
     tarjetasLedgerAccountId: '1.4',
     tarjetaLiquidacionAccountId: 'aaaaaaaa-0000-4000-8000-000000000007', // BaPro MILTON (cuenta de liquidación de tarjetas)
-    incomeLedgerAccounts: { servicios: '4.1', productos: '4.2' },
   });
 
   const appSettings = new SupabaseAppSettingsRepository(supabase);

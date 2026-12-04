@@ -53,6 +53,7 @@ export function Ingresos() {
 
   const [serviceAmount, setServiceAmount] = useState('');
   const [productAmount, setProductAmount] = useState('');
+  const [cardAmount, setCardAmount] = useState('');
   const [distributions, setDistributions] = useState<Record<string, string>>({});
   const [periodId, setPeriodId] = useState('');
   const [effectiveDate, setEffectiveDate] = useState(today());
@@ -168,6 +169,7 @@ export function Ingresos() {
       body: JSON.stringify({
         serviceAmount,
         productAmount,
+        cardAmount,
         distributions: dists,
         currency: 'ARS',
         effectiveDate,
@@ -181,6 +183,7 @@ export function Ingresos() {
       setSuccess('Ingreso registrado.');
       setServiceAmount('');
       setProductAmount('');
+      setCardAmount('');
       setDistributions({});
       setNote('');
     } else {
@@ -197,8 +200,9 @@ export function Ingresos() {
   }
 
   const total = round2(toNum(serviceAmount) + toNum(productAmount));
+  const card = round2(toNum(cardAmount));
   const distributed = round2(payload.accounts.reduce((sum, a) => sum + toNum(distributions[a.id] || ''), 0));
-  const remaining = round2(total - distributed);
+  const remaining = round2(total - distributed - card);
   const canSubmit = total > 0 && remaining === 0;
 
   return (
@@ -243,13 +247,27 @@ export function Ingresos() {
           ))}
         </div>
 
+        {field('Tarjeta (ARS, a liquidar)', (
+          <input
+            className={inputClass}
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            value={cardAmount}
+            onChange={(e) => setCardAmount(e.target.value)}
+            placeholder="0.00"
+          />
+        ))}
+
         <p className="text-base text-finMuted">
           Total ingresado: <span className="font-semibold text-finText">${total.toFixed(2)}</span>
+          {card > 0 && <span> · tarjeta $${card.toFixed(2)}</span>}
         </p>
 
         <section className="rounded-xl border border-finBorder bg-finSurface p-4">
           <p className="mb-1 text-base font-semibold text-finText">Distribución por cuenta</p>
-          <p className="mb-3 text-sm text-finMuted">Repartí el total entre las cuentas donde entró la plata.</p>
+          <p className="mb-3 text-sm text-finMuted">Repartí lo que entró en efectivo o MP. La tarjeta va sola a "Tarjetas a liquidar".</p>
           <div className="space-y-3">
             {payload.accounts.map((a) => (
               <div key={a.id}>

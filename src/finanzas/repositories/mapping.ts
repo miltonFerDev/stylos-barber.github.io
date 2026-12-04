@@ -400,7 +400,6 @@ export function mapTarjeta(row: DbRow): Tarjeta {
     id: String(row.id),
     kind: row.kind as Tarjeta['kind'],
     accountId: row.account_id == null ? null : String(row.account_id),
-    resultLineCode: row.result_line_code == null ? null : String(row.result_line_code),
     effectiveDate: String(row.effective_date),
     amount: dbToMoney(row.amount, row.currency as Currency),
     status: row.status as Tarjeta['status'],

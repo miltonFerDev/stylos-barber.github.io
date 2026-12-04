@@ -13,7 +13,6 @@ CREATE TABLE IF NOT EXISTS public.tarjetas (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   kind             text NOT NULL CHECK (kind IN ('VENTA','LIQUIDACION')),
   account_id       uuid REFERENCES public.accounts(id),   -- solo LIQUIDACION (cuenta de destino)
-  result_line_code text,                                   -- solo VENTA ('servicios' | 'productos')
   effective_date   date NOT NULL,
   amount           numeric(18,2) NOT NULL CHECK (amount > 0),
   currency         text NOT NULL,

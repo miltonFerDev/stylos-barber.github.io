@@ -835,7 +835,6 @@ export class SupabaseTarjetaRepository implements TarjetaRepository {
       id: tarjeta.id,
       kind: tarjeta.kind,
       account_id: tarjeta.accountId,
-      result_line_code: tarjeta.resultLineCode,
       effective_date: tarjeta.effectiveDate,
       amount: moneyToDb(tarjeta.amount),
       currency: tarjeta.amount.currency,
@@ -845,6 +844,10 @@ export class SupabaseTarjetaRepository implements TarjetaRepository {
       created_at: tarjeta.createdAt,
     });
     return tarjeta;
+  }
+
+  async markReverted(id: string) {
+    await this.supabase.from('tarjetas').update({ status: 'REVERTIDO' }).eq('id', id);
   }
 }
 

@@ -31,8 +31,9 @@ export function totalIncomeMinor(serviceAmount: Money, productAmount: Money): bi
 export function distributionsMatchIncome(
   distributions: Money[],
   serviceAmount: Money,
-  productAmount: Money
+  productAmount: Money,
+  cardAmount: Money
 ): boolean {
   const distributionsTotal = distributions.reduce((sum, amount) => sum + toMinor(amount), 0n);
-  return distributionsTotal === totalIncomeMinor(serviceAmount, productAmount);
+  return distributionsTotal + toMinor(cardAmount) === totalIncomeMinor(serviceAmount, productAmount);
 }

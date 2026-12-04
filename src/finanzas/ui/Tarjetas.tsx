@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { getFinanzasAccessToken } from '../presentation/client';
 
 type Money = { amount: string; currency: string };
-type Account = { id: string; name: string; currency: string };
 type Period = { id: string; code: string };
 type RecordItem = { id: string; effectiveDate: string; amount: Money; kind: 'VENTA' | 'LIQUIDACION' };
-type TarjetasPayload = { accounts: Account[]; periods: Period[]; pending: Money; records: RecordItem[] };
+type TarjetasPayload = { periods: Period[]; pending: Money; records: RecordItem[] };
 
 const inputClass =
   'w-full rounded-lg border border-finBorder bg-finSurface px-4 py-3 text-base text-finText placeholder:text-finMuted focus:border-finAccent focus:outline-none';
@@ -29,13 +28,7 @@ export function Tarjetas() {
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Venta
-  const [tipo, setTipo] = useState<'servicios' | 'productos'>('servicios');
-  const [ventaAmount, setVentaAmount] = useState('');
-  const [ventaDate, setVentaDate] = useState(today());
-  const [ventaPeriodId, setVentaPeriodId] = useState('');
-
-  // Liquidación
+  // Liquidación (siempre a BaPro Milton)
   const [liqAmount, setLiqAmount] = useState('');
   const [liqDate, setLiqDate] = useState(today());
   const [liqPeriodId, setLiqPeriodId] = useState('');
@@ -53,7 +46,6 @@ export function Tarjetas() {
     }
     const data: TarjetasPayload = await res.json();
     setPayload(data);
-    setVentaPeriodId((prev) => prev || (data.periods?.[0]?.id ?? ''));
     setLiqPeriodId((prev) => prev || (data.periods?.[0]?.id ?? ''));
     setStatus('ready');
   }, []);
@@ -62,19 +54,20 @@ export function Tarjetas() {
     load().catch(() => setStatus('error'));
   }, [load]);
 
-  async function submit(endpoint: string, body: Record<string, unknown>, okMsg: string) {
+  async function submitLiquidar() {
     setError(null);
     setSuccess(null);
     setSubmitting(true);
     const token = await getFinanzasAccessToken();
-    const res = await fetch(endpoint, {
+    const res = await fetch('/api/finanzas/tarjetas/liquidar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token ?? ''}` },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ amount: liqAmount, currency: 'ARS', effectiveDate: liqDate, periodId: liqPeriodId }),
     });
     setSubmitting(false);
     if (res.ok) {
-      setSuccess(okMsg);
+      setSuccess('Liquidación registrada.');
+      setLiqAmount('');
       load();
     } else {
       const err = await res.json().catch(() => null);
@@ -94,7 +87,7 @@ export function Tarjetas() {
       <header className="mb-6">
         <h1 className="text-2xl font-bold text-finText">Tarjetas a liquidar</h1>
         <p className="mt-1 text-base text-finMuted">
-          La venta con tarjeta es ingreso hoy, pero la plata entra al banco recién al liquidar.
+          Las ventas con tarjeta se registran en Ingresos. Acá solo liquidás lo que ya te depositó el banco.
         </p>
       </header>
 
@@ -107,46 +100,12 @@ export function Tarjetas() {
       {error && <p role="alert" className="mb-4 rounded-lg bg-finDanger/10 px-4 py-3 text-base text-finDanger">{error}</p>}
 
       <section className="mb-6 rounded-xl border border-finBorder bg-finSurface p-5">
-        <h2 className="mb-3 text-lg font-semibold text-finText">Registrar venta con tarjeta</h2>
+        <h2 className="mb-3 text-lg font-semibold text-finText">Liquidar (la plata entra a BaPro Milton)</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            submit('/api/finanzas/tarjetas/venta', { tipo, amount: ventaAmount, currency: 'ARS', effectiveDate: ventaDate, periodId: ventaPeriodId }, 'Venta registrada.')
-              .then(() => setVentaAmount(''));
-          }}
-        >
-          {field('Tipo', (
-            <select className={inputClass} value={tipo} onChange={(e) => setTipo(e.target.value as 'servicios' | 'productos')}>
-              <option value="servicios">Servicios (cortes)</option>
-              <option value="productos">Productos</option>
-            </select>
-          ))}
-          {field('Monto de la venta', (
-            <input className={inputClass} type="number" min="0" step="0.01" inputMode="decimal" value={ventaAmount} onChange={(e) => setVentaAmount(e.target.value)} required />
-          ))}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {field('Fecha', <input className={inputClass} type="date" value={ventaDate} onChange={(e) => setVentaDate(e.target.value)} required />)}
-            {field('Período', (
-              <select className={inputClass} value={ventaPeriodId} onChange={(e) => setVentaPeriodId(e.target.value)} required>
-                {payload.periods.map((p) => <option key={p.id} value={p.id}>{p.code}</option>)}
-              </select>
-            ))}
-          </div>
-          <button type="submit" disabled={submitting || !(Number(ventaAmount) > 0)} className="min-h-12 w-full rounded-lg bg-finAccent px-4 py-3 text-base font-semibold text-white hover:bg-finAccentHover disabled:opacity-50">
-            {submitting ? 'Guardando…' : 'Registrar venta'}
-          </button>
-        </form>
-      </section>
-
-      <section className="mb-6 rounded-xl border border-finBorder bg-finSurface p-5">
-        <h2 className="mb-3 text-lg font-semibold text-finText">Liquidar (la plata entra al banco)</h2>
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit('/api/finanzas/tarjetas/liquidar', { amount: liqAmount, currency: 'ARS', effectiveDate: liqDate, periodId: liqPeriodId }, 'Liquidación registrada.')
-              .then(() => setLiqAmount(''));
+            submitLiquidar();
           }}
         >
           {field('Monto liquidado', (

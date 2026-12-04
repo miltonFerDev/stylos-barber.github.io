@@ -12,7 +12,9 @@ import type { IncomeRecord, IncomeDistribution } from '../../domain/incomes';
 import type { JournalEntry } from '../../domain/journal';
 import type { AccountingPeriod } from '../../domain/periods';
 import type { Authorizer } from '../permission-service';
+import type { TarjetaRepository } from '../tarjetas-service';
 import type { AuditEventInput, AuditRecorder } from '../../domain/audit';
+import type { Tarjeta } from '../../domain/tarjetas';
 import type { CommandContext, UserId } from '../../domain/types';
 
 const userId = 'user-1' as UserId;
@@ -90,6 +92,7 @@ function createService(options?: { authorize?: Authorizer }) {
   const savedMovements: AccountMovement[] = [];
   const savedEntries: JournalEntry[] = [];
   const auditEvents: AuditEventInput[] = [];
+  const savedTarjetas: Tarjeta[] = [];
 
   const incomes: IncomeRecordRepository = {
     async findByIdempotencyKey(key) {
@@ -135,6 +138,23 @@ function createService(options?: { authorize?: Authorizer }) {
     async save(movement) {
       savedMovements.push(movement);
       return movement;
+    },
+  };
+
+  const tarjetas: TarjetaRepository = {
+    async findAll() {
+      return savedTarjetas;
+    },
+    async findByIdempotencyKey(key) {
+      return savedTarjetas.find(t => t.idempotencyKey === key) ?? null;
+    },
+    async save(t) {
+      savedTarjetas.push(t);
+      return t;
+    },
+    async markReverted(id) {
+      const t = savedTarjetas.find(x => x.id === id);
+      if (t) t.status = 'REVERTIDO';
     },
   };
 
@@ -205,12 +225,15 @@ function createService(options?: { authorize?: Authorizer }) {
       audit,
       createId,
       incomeLedgerAccounts: { servicios: '4.1', productos: '4.2' },
+      tarjetas,
+      tarjetasLedgerAccountId: '1.4',
     }),
     savedIncomes,
     savedDistributions,
     savedMovements,
     savedEntries,
     auditEvents,
+    savedTarjetas,
   };
 }
 
@@ -249,6 +272,40 @@ describe('IncomesService.registerDailyIncome', () => {
     expect(entry.lines[3].credit.amount).toBe('20.00');
 
     expect(auditEvents.some(e => e.action === 'INCOME_CREATED')).toBe(true);
+  });
+
+  it('manda la tarjeta a "tarjetas a liquidar" y no toca cuentas', async () => {
+    const { service, savedIncomes, savedMovements, savedEntries, savedTarjetas } = createService();
+
+    const result = await service.registerDailyIncome(ctx, {
+      effectiveDate: '2026-10-13',
+      periodId: 'period-1',
+      serviceAmount: { amount: '100.00', currency: 'ARS' },
+      productAmount: { amount: '0.00', currency: 'ARS' },
+      cardAmount: { amount: '40.00', currency: 'ARS' },
+      distributions: [{ accountId: 'acc-1', amount: { amount: '60.00', currency: 'ARS' } }],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(savedIncomes).toHaveLength(1);
+    // 1 movimiento (efectivo), no 2: la tarjeta no toca ninguna cuenta.
+    expect(savedMovements).toHaveLength(1);
+
+    const entry = savedEntries[0];
+    expect(entry.lines).toHaveLength(3);
+    expect(entry.lines[0].ledgerAccountId).toBe('1.1.1');
+    expect(entry.lines[0].debit.amount).toBe('60.00');
+    expect(entry.lines[1].ledgerAccountId).toBe('1.4');
+    expect(entry.lines[1].debit.amount).toBe('40.00');
+    expect(entry.lines[2].ledgerAccountId).toBe('4.1');
+    expect(entry.lines[2].credit.amount).toBe('100.00');
+
+    expect(savedTarjetas).toHaveLength(1);
+    expect(savedTarjetas[0].kind).toBe('VENTA');
+    expect(savedTarjetas[0].amount.amount).toBe('40.00');
+    expect(savedTarjetas[0].idempotencyKey).toBe(`${ctx.idempotencyKey}:card`);
   });
 
   it('rechaza distribuciones que no suman el ingreso', async () => {
@@ -360,6 +417,31 @@ describe('IncomesService.reverseIncome', () => {
     expect(savedEntries).toHaveLength(2);
     expect(savedEntries[1].reversesEntryId).toBe(savedEntries[0].id);
     expect(auditEvents.some(e => e.action === 'INCOME_REVERSED')).toBe(true);
+  });
+
+  it('al revertir, saca la tarjeta del pendiente de liquidar', async () => {
+    const { service, savedTarjetas } = createService();
+
+    const reg = await service.registerDailyIncome(ctx, {
+      effectiveDate: '2026-10-13',
+      periodId: 'period-1',
+      serviceAmount: { amount: '100.00', currency: 'ARS' },
+      productAmount: { amount: '0.00', currency: 'ARS' },
+      cardAmount: { amount: '40.00', currency: 'ARS' },
+      distributions: [{ accountId: 'acc-1', amount: { amount: '60.00', currency: 'ARS' } }],
+    });
+    expect(reg.ok).toBe(true);
+    if (!reg.ok) return;
+    expect(savedTarjetas[0].status).toBe('CONFIRMADO');
+
+    const result = await service.reverseIncome(reversalCtx, {
+      incomeId: reg.value.id,
+      reason: 'Error de carga',
+      reversalDate: '2026-10-14',
+      periodId: 'period-1',
+    });
+    expect(result.ok).toBe(true);
+    expect(savedTarjetas[0].status).toBe('REVERTIDO');
   });
 
   it('rechaza una segunda reversión con REVERSAL_ALREADY_EXISTS', async () => {

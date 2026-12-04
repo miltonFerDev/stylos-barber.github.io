@@ -63,6 +63,7 @@ export async function handleRegistrarIngreso(
     periodId: String(b.periodId ?? ''),
     serviceAmount: { amount: amountOrZero(b.serviceAmount), currency },
     productAmount: { amount: amountOrZero(b.productAmount), currency },
+    cardAmount: { amount: amountOrZero(b.cardAmount), currency },
     distributions: rawDistributions.map((d) => ({
       accountId: String(d.accountId ?? ''),
       amount: { amount: amountOrZero(d.amount), currency },

@@ -14,6 +14,7 @@ import { isPeriodOpen } from '../domain/periods';
 import type { AccountingPeriodRepository, JournalEntryRepository, JournalService } from './journal-service';
 import type { MasterRepository } from './master-data-service';
 import type { Authorizer } from './permission-service';
+import type { TarjetaRepository } from './tarjetas-service';
 import type { CommandContext, Money, Result } from '../domain/types';
 
 export type RegisterDailyIncomeCommand = {
@@ -22,6 +23,7 @@ export type RegisterDailyIncomeCommand = {
   serviceAmount: Money;
   productAmount: Money;
   distributions: Array<{ accountId: string; amount: Money }>;
+  cardAmount?: Money;
   adjustmentNote?: string;
 };
 
@@ -57,6 +59,8 @@ export type IncomesServiceDependencies = {
   audit: AuditRecorder;
   createId: () => string;
   incomeLedgerAccounts: { servicios: string; productos: string };
+  tarjetas: TarjetaRepository;
+  tarjetasLedgerAccountId: string;
 };
 
 export class IncomesService {
@@ -80,7 +84,9 @@ export class IncomesService {
       };
     }
 
-    const allAmounts = [command.serviceAmount, command.productAmount, ...command.distributions.map(d => d.amount)];
+    const card = command.cardAmount ?? { amount: '0.00', currency: command.serviceAmount.currency };
+
+    const allAmounts = [command.serviceAmount, command.productAmount, card, ...command.distributions.map(d => d.amount)];
     if (allAmounts.some(m => !isValidMoneyAmount(m.amount))) {
       return {
         ok: false,
@@ -95,10 +101,10 @@ export class IncomesService {
       };
     }
 
-    if (!distributionsMatchIncome(command.distributions.map(d => d.amount), command.serviceAmount, command.productAmount)) {
+    if (!distributionsMatchIncome(command.distributions.map(d => d.amount), command.serviceAmount, command.productAmount, card)) {
       return {
         ok: false,
-        error: domainError('INCOME_DISTRIBUTION_MISMATCH', 'La suma de distribuciones debe igualar el ingreso total.', true),
+        error: domainError('INCOME_DISTRIBUTION_MISMATCH', 'La suma de distribuciones y la tarjeta debe igualar el ingreso total.', true),
       };
     }
 
@@ -150,6 +156,15 @@ export class IncomesService {
       debitLines.push({
         ledgerAccountId: account.ledgerAccountId,
         debit: distribution.amount,
+        credit: zero,
+      });
+    }
+
+    // La parte pagada con tarjeta va a "Tarjetas a liquidar" (activo), no a una cuenta de caja/banco.
+    if (toMinor(card) > 0n) {
+      debitLines.push({
+        ledgerAccountId: this.dependencies.tarjetasLedgerAccountId,
+        debit: card,
         credit: zero,
       });
     }
@@ -220,6 +235,20 @@ export class IncomesService {
         incomeRecordId: incomeId,
         accountId: distribution.accountId,
         amount: distribution.amount,
+      });
+    }
+
+    if (toMinor(card) > 0n) {
+      await this.dependencies.tarjetas.save({
+        id: this.dependencies.createId(),
+        kind: 'VENTA',
+        accountId: null,
+        effectiveDate: command.effectiveDate,
+        amount: card,
+        status: 'CONFIRMADO',
+        idempotencyKey: `${ctx.idempotencyKey}:card`,
+        createdBy: ctx.actorUserId,
+        createdAt: ctx.now,
       });
     }
 
@@ -295,6 +324,12 @@ export class IncomesService {
         idempotencyKey: `${ctx.idempotencyKey}:${distribution.accountId}`,
         createdAt: ctx.now,
       });
+    }
+
+    // Si el ingreso incluyó tarjeta, la dejamos fuera del pendiente de liquidar.
+    const cardTarjeta = await this.dependencies.tarjetas.findByIdempotencyKey(`${income.idempotencyKey}:card`);
+    if (cardTarjeta && cardTarjeta.status === 'CONFIRMADO') {
+      await this.dependencies.tarjetas.markReverted(cardTarjeta.id);
     }
 
     const updatedIncome: IncomeRecord = { ...income, status: 'REVERTIDO' };

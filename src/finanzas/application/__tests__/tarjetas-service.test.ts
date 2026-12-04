@@ -30,8 +30,22 @@ const account: Master = {
   createdBy: userId,
 };
 
-function createService() {
-  const saved: Tarjeta[] = [];
+function venta(amount: string): Tarjeta {
+  return {
+    id: 't-venta-1',
+    kind: 'VENTA',
+    accountId: null,
+    effectiveDate: '2026-12-03',
+    amount: { amount, currency: 'ARS' },
+    status: 'CONFIRMADO',
+    idempotencyKey: `inc:card`,
+    createdBy: userId,
+    createdAt: ctx.now,
+  };
+}
+
+function createService(seed: Tarjeta[] = []) {
+  const saved: Tarjeta[] = [...seed];
   const savedMovements: AccountMovement[] = [];
   const savedEntries: JournalEntry[] = [];
 
@@ -45,6 +59,10 @@ function createService() {
     async save(t) {
       saved.push(t);
       return t;
+    },
+    async markReverted(id) {
+      const t = saved.find((x) => x.id === id);
+      if (t) t.status = 'REVERTIDO';
     },
   };
 
@@ -121,47 +139,22 @@ function createService() {
     createId: () => 'id',
     tarjetasLedgerAccountId: '1.4',
     tarjetaLiquidacionAccountId: 'acc-1',
-    incomeLedgerAccounts: { servicios: '4.1', productos: '4.2' },
   });
 
-  return { service, savedMovements, savedEntries };
+  return { service, saved, savedMovements, savedEntries };
 }
 
-describe('TarjetasService.registerVenta', () => {
-  it('postea Debe tarjetas a liquidar / Haber ingreso (sin movimiento de cuenta)', async () => {
-    const { service, savedMovements, savedEntries } = createService();
-
-    const result = await service.registerVenta(ctx, {
-      tipo: 'servicios',
-      amount: { amount: '19000.00', currency: 'ARS' },
-      effectiveDate: '2026-12-03',
-      periodId: 'p1',
-    });
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-
-    const entry = savedEntries.find((e) => e.sourceDocumentType === 'tarjeta_venta')!;
-    expect(entry.lines).toHaveLength(2);
-    expect(entry.lines[0].ledgerAccountId).toBe('1.4');
-    expect(entry.lines[0].debit.amount).toBe('19000.00');
-    expect(entry.lines[1].ledgerAccountId).toBe('4.1');
-    expect(entry.lines[1].credit.amount).toBe('19000.00');
-
-    expect(savedMovements).toHaveLength(0); // la venta no toca la cuenta
+describe('TarjetasService.pendingToLiquidate', () => {
+  it('suma ventas y resta liquidaciones', async () => {
+    const { service } = createService([venta('19000.00')]);
+    const pending = await service.pendingToLiquidate();
+    expect(pending.amount).toBe('19000.00');
   });
 });
 
 describe('TarjetasService.registerLiquidacion', () => {
   it('entra la plata al banco y no deja liquidar de más', async () => {
-    const { service, savedMovements, savedEntries } = createService();
-
-    await service.registerVenta(ctx, {
-      tipo: 'servicios',
-      amount: { amount: '19000.00', currency: 'ARS' },
-      effectiveDate: '2026-12-03',
-      periodId: 'p1',
-    });
+    const { service, savedMovements, savedEntries } = createService([venta('19000.00')]);
 
     const over = await service.registerLiquidacion({ ...ctx, idempotencyKey: 'tar-2' }, {
       amount: { amount: '20000.00', currency: 'ARS' },

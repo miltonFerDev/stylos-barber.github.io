@@ -7,7 +7,6 @@ export type Tarjeta = {
   id: string;
   kind: TarjetaKind;
   accountId: string | null;
-  resultLineCode: string | null;
   effectiveDate: string;
   amount: Money;
   status: 'CONFIRMADO' | 'REVERTIDO';

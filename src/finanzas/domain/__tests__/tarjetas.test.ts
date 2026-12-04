@@ -9,7 +9,6 @@ function tarjeta(amount: string, kind: 'VENTA' | 'LIQUIDACION' = 'VENTA'): Tarje
     id: `t-${amount}-${kind}`,
     kind,
     accountId: kind === 'LIQUIDACION' ? 'acc-1' : null,
-    resultLineCode: kind === 'VENTA' ? 'servicios' : null,
     effectiveDate: '2026-12-03',
     amount: { amount, currency: 'ARS' },
     status: 'CONFIRMADO',
