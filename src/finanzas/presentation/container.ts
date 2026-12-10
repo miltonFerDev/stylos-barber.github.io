@@ -57,6 +57,20 @@ import {
   SupabaseAppSettingsRepository,
   type AppSettingsRepository,
 } from '../repositories/supabase-repositories';
+import { ArqueosService } from '../evidencia/application/arqueos-service';
+import { CierresService } from '../evidencia/application/cierres-service';
+import {
+  EvidencePermissionService,
+  type EvidenceAuthorizer,
+} from '../evidencia/application/evidence-permission-service';
+import type { EvidenciaAuditRepository, IntegranteRepository } from '../evidencia/repositories/evidencia-repositories';
+import {
+  SupabaseArqueoRepository,
+  SupabaseCierreDetalleRepository,
+  SupabaseCierreRepository,
+  SupabaseEvidenciaAuditRepository,
+  SupabaseIntegranteRepository,
+} from '../evidencia/repositories/supabase-evidencia-repositories';
 
 export type FinanzasContainer = {
   supabase: SupabaseClient;
@@ -94,6 +108,11 @@ export type FinanzasContainer = {
   periodsService: PeriodsService;
   masters: MasterRepository;
   periods: AccountingPeriodRepository;
+  evidenciaAuthorize: EvidenceAuthorizer;
+  evidenciaArqueos: ArqueosService;
+  evidenciaCierres: CierresService;
+  evidenciaIntegrantes: IntegranteRepository;
+  evidenciaAudit: EvidenciaAuditRepository;
 };
 
 /**
@@ -107,10 +126,35 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
   const permission = new PermissionService({ roles });
   const authorize: Authorizer = (ctx, action) => permission.authorize(ctx, action);
 
+  const audit = new SupabaseAuditRecorder(supabase);
+
+  const evidenciaPermission = new EvidencePermissionService({ roles });
+  const evidenciaAuthorize: EvidenceAuthorizer = (ctx, action) => evidenciaPermission.authorize(ctx, action);
+  const evidenciaIntegrantes = new SupabaseIntegranteRepository(supabase);
+  const evidenciaAudit = new SupabaseEvidenciaAuditRepository(supabase);
+
+  const evidenciaArqueos = new ArqueosService({
+    arqueos: new SupabaseArqueoRepository(supabase),
+    integrantes: evidenciaIntegrantes,
+    audit,
+    authorize: evidenciaAuthorize,
+    roles,
+    createId: () => crypto.randomUUID(),
+  });
+
+  const evidenciaCierres = new CierresService({
+    cierres: new SupabaseCierreRepository(supabase),
+    detalle: new SupabaseCierreDetalleRepository(supabase),
+    integrantes: evidenciaIntegrantes,
+    audit,
+    authorize: evidenciaAuthorize,
+    roles,
+    createId: () => crypto.randomUUID(),
+  });
+
   const masters = new SupabaseMasterRepository(supabase);
   const periods = new SupabaseAccountingPeriodRepository(supabase);
   const obligationsRepo = new SupabaseObligationRepository(supabase);
-  const audit = new SupabaseAuditRecorder(supabase);
   const movements = new SupabaseAccountMovementRepository(supabase);
   const applicationsRepo = new SupabasePaymentApplicationRepository(supabase);
   const incomesRepo = new SupabaseIncomeRecordRepository(supabase);
@@ -392,5 +436,10 @@ export function buildContainer(client?: SupabaseClient): FinanzasContainer {
     periodsService,
     masters,
     periods,
+    evidenciaAuthorize,
+    evidenciaArqueos,
+    evidenciaCierres,
+    evidenciaIntegrantes,
+    evidenciaAudit,
   };
 }

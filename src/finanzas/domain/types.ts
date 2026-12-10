@@ -8,7 +8,7 @@ export type Money = {
 export type Timestamp = string;
 export type UserId = string & { readonly __brand: 'UserId' };
 
-export type RoleCode = 'DIRECCION' | 'TESORERIA' | 'CONTADOR' | 'ADMIN_TECNICO' | 'DEV';
+export type RoleCode = 'DIRECCION' | 'TESORERIA' | 'CONTADOR' | 'ADMIN_TECNICO' | 'DEV' | 'RECEPCION';
 
 export type CommandContext = {
   actorUserId: UserId;
@@ -74,7 +74,14 @@ export type DomainErrorCode =
   | 'FUND_NOT_FOUND'
   | 'FUND_NOT_EMPTY'
   | 'INVALID_FUND_STATE'
-  | 'INSUFFICIENT_FUNDS';
+  | 'INSUFFICIENT_FUNDS'
+  | 'ARQUEO_NOT_FOUND'
+  | 'CIERRE_NOT_FOUND'
+  | 'CIERRE_DUPLICADO'
+  | 'CATEGORIA_REQUERIDA'
+  | 'MOTIVO_REQUERIDO'
+  | 'DIFERENCIA_PAGO'
+  | 'INTEGRANTE_NOT_FOUND';
 
 export type DomainError = {
   code: DomainErrorCode;

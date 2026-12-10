@@ -965,6 +965,7 @@ export class SupabaseAuditRecorder implements AuditRecorder {
       actor_user_id: event.actorUserId,
       occurred_at: event.occurredAt,
       reason: event.reason,
+      details: event.details ?? null,
     });
   }
 }

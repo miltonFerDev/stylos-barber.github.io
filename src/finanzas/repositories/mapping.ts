@@ -465,6 +465,7 @@ export function mapAuditEvent(row: DbRow): AuditEvent {
     actorUserId: row.actor_user_id == null ? null : asUserId(row.actor_user_id),
     occurredAt: String(row.occurred_at),
     reason: nullOrString(row.reason),
+    details: row.details ?? null,
   };
 }
 

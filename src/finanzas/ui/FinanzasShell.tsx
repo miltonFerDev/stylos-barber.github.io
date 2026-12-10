@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { finanzasSupabase } from '../presentation/client';
+import { finanzasSupabase, getFinanzasAccessToken } from '../presentation/client';
 import { FinanzasNav, type FinanzasView } from './FinanzasNav';
 import { Login } from './Login';
 import { TableroDireccion } from './TableroDireccion';
@@ -7,6 +7,8 @@ import { FlujoDelDia } from './FlujoDelDia';
 import { ConfiguracionInicial } from './ConfiguracionInicial';
 import { ReportarProblema } from './ReportarProblema';
 import { VersionBanner } from './VersionBanner';
+
+const FINANCE_ROLES = ['DIRECCION', 'TESORERIA', 'CONTADOR', 'ADMIN_TECNICO', 'DEV'];
 
 const AgendaTesorería = lazy(() =>
   import('./AgendaTesorería').then((m) => ({ default: m.AgendaTesorería }))
@@ -59,6 +61,12 @@ const Auditoria = lazy(() =>
 const Resultado = lazy(() =>
   import('./Resultado').then((m) => ({ default: m.Resultado }))
 );
+const Arqueo = lazy(() =>
+  import('../evidencia/ui/Arqueo').then((m) => ({ default: m.Arqueo }))
+);
+const CierreCaja = lazy(() =>
+  import('../evidencia/ui/CierreCaja').then((m) => ({ default: m.CierreCaja }))
+);
 
 const VIEW_KEYS: FinanzasView[] = [
   'tablero',
@@ -79,6 +87,8 @@ const VIEW_KEYS: FinanzasView[] = [
   'cuentas',
   'recaudaciones',
   'tarjetas',
+  'arqueo',
+  'cierre-caja',
 ];
 
 // Convierte location.hash (#ingresos o #/ingresos) en una vista válida.
@@ -100,6 +110,7 @@ const KEEP_ALIVE_VIEWS: FinanzasView[] = [
   'fondos',
   'apartados',
   'inversiones',
+  'cierre-caja',
 ];
 
 function renderView(v: FinanzasView) {
@@ -140,6 +151,10 @@ function renderView(v: FinanzasView) {
       return <Tarjetas />;
     case 'ingresos':
       return <Ingresos />;
+    case 'arqueo':
+      return <Arqueo />;
+    case 'cierre-caja':
+      return <CierreCaja />;
   }
 }
 
@@ -151,6 +166,7 @@ export function FinanzasShell() {
   const [initialized, setInitialized] = useState(false);
   // Vistas con borrador ya visitadas: se mantienen montadas (ocultas) al salir.
   const [keptAlive, setKeptAlive] = useState<Set<FinanzasView>>(() => new Set());
+  const [roles, setRoles] = useState<string[]>([]);
 
   useEffect(() => {
     if (KEEP_ALIVE_VIEWS.includes(view)) {
@@ -184,6 +200,23 @@ export function FinanzasShell() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    getFinanzasAccessToken().then((token) => {
+      if (!token || cancelled) return;
+      fetch('/api/finanzas/me', { headers: { Authorization: `Bearer ${token}` } })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!cancelled && data) setRoles(data.roles ?? []);
+        })
+        .catch(() => {});
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
   if (session === null) {
     return <div className="p-8 text-center text-finMuted">Cargando…</div>;
   }
@@ -195,11 +228,13 @@ export function FinanzasShell() {
     return <ConfiguracionInicial onDone={() => setInitialized(true)} />;
   }
 
+  const receptionOnly = roles.length > 0 && !roles.some((r) => FINANCE_ROLES.includes(r));
+
   return (
     <>
       <VersionBanner />
       <div className="flex min-h-screen flex-col md:flex-row">
-        <FinanzasNav view={view} onChange={navigate} />
+        <FinanzasNav view={view} onChange={navigate} receptionOnly={receptionOnly} />
       <main className="min-w-0 flex-1">
         <FlujoDelDia view={view} onNavigate={navigate} />
         {VIEW_KEYS.filter((v) => v === view || keptAlive.has(v)).map((v) => (

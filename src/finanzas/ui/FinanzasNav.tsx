@@ -21,7 +21,9 @@ export type FinanzasView =
   | 'periodos'
   | 'cuentas'
   | 'recaudaciones'
-  | 'tarjetas';
+  | 'tarjetas'
+  | 'arqueo'
+  | 'cierre-caja';
 
 export const ITEMS: { view: FinanzasView; label: string }[] = [
   { view: 'tablero', label: 'Tablero' },
@@ -42,11 +44,14 @@ export const ITEMS: { view: FinanzasView; label: string }[] = [
   { view: 'cuentas', label: 'Cuentas' },
   { view: 'recaudaciones', label: 'Recaudaciones' },
   { view: 'tarjetas', label: 'Tarjetas a liquidar' },
+  { view: 'arqueo', label: 'Arqueo de caja' },
+  { view: 'cierre-caja', label: 'Cierre de caja' },
 ];
 
 // Agrupación por uso, ordenada por el flujo real del día (ver guia-de-uso §2.3).
 const GROUPS: { title: string; views: FinanzasView[] }[] = [
   { title: 'Operación del día', views: ['ingresos', 'comisiones', 'pagar', 'cierre'] },
+  { title: 'Evidencia operativa', views: ['arqueo', 'cierre-caja'] },
   { title: 'Consultas', views: ['tablero', 'agenda', 'libro', 'resultado', 'auditoria'] },
   { title: 'Administración', views: ['nueva', 'transferencias', 'fondos', 'apartados', 'inversiones', 'cuentas', 'recaudaciones', 'tarjetas', 'periodos'] },
 ];
@@ -95,7 +100,15 @@ function CloseIcon() {
   );
 }
 
-export function FinanzasNav({ view, onChange }: { view: FinanzasView; onChange: (v: FinanzasView) => void }) {
+export function FinanzasNav({
+  view,
+  onChange,
+  receptionOnly = false,
+}: {
+  view: FinanzasView;
+  onChange: (v: FinanzasView) => void;
+  receptionOnly?: boolean;
+}) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -111,7 +124,8 @@ export function FinanzasNav({ view, onChange }: { view: FinanzasView; onChange: 
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const items = GROUPS.map((group, i) => (
+  const visibleGroups = receptionOnly ? GROUPS.filter((g) => g.title === 'Evidencia operativa') : GROUPS;
+  const items = visibleGroups.map((group, i) => (
     <div key={group.title} className={i > 0 ? 'mt-3 border-t border-finBorder' : ''}>
       <p className="px-3 pb-1 pt-3 text-xs font-medium uppercase tracking-widest text-finMuted/60">
         {group.title}

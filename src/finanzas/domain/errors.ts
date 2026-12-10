@@ -56,6 +56,13 @@ export const DOMAIN_ERROR_CODES = [
   'FUND_NOT_EMPTY',
   'INVALID_FUND_STATE',
   'INSUFFICIENT_FUNDS',
+  'ARQUEO_NOT_FOUND',
+  'CIERRE_NOT_FOUND',
+  'CIERRE_DUPLICADO',
+  'CATEGORIA_REQUERIDA',
+  'MOTIVO_REQUERIDO',
+  'DIFERENCIA_PAGO',
+  'INTEGRANTE_NOT_FOUND',
 ] as const satisfies readonly DomainErrorCode[];
 
 export function domainError(

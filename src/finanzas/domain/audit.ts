@@ -37,7 +37,11 @@ export type AuditAction =
   | 'RECAUDACION_REGISTERED'
   | 'RENDICION_REGISTERED'
   | 'TARJETA_VENTA'
-  | 'TARJETA_LIQUIDACION';
+  | 'TARJETA_LIQUIDACION'
+  | 'ARQUEO_CREADO'
+  | 'ARQUEO_CORREGIDO'
+  | 'CIERRE_CONFIRMADO'
+  | 'CIERRE_CORREGIDO';
 
 export type AuditEvent = {
   id: string;
@@ -47,6 +51,7 @@ export type AuditEvent = {
   actorUserId: UserId | null;
   occurredAt: string;
   reason: string | null;
+  details?: unknown;
 };
 
 export type AuditEventInput = Omit<AuditEvent, 'id'>;
