@@ -2,10 +2,10 @@ import type { AuditRecorder } from '../../domain/audit';
 import { domainError } from '../../domain/errors';
 import { toMinor } from '../../domain/money';
 import type { CommandContext, Money, Result, UserId } from '../../domain/types';
+import { esCantidadValida } from '../domain/arqueos';
 import {
   diferenciaPago,
   esImporteNoNegativo,
-  type CategoriasSeleccion,
   type Cierre,
   type IntegranteCierre,
   type Movimiento,
@@ -20,7 +20,6 @@ import type { EvidenceAuthorizer, RoleRepository } from './evidence-permission-s
 
 export type IntegranteInput = {
   integranteId: string;
-  categorias: CategoriasSeleccion;
   base: Money;
   comision: Money;
   propina: Money;
@@ -38,7 +37,8 @@ export type MovimientoInput = {
 
 export type GuardarCierreCommand = {
   jornada: string;
-  categorias: CategoriasSeleccion;
+  servicios: number;
+  productos: number;
   integrantes: IntegranteInput[];
   movimientos: MovimientoInput[];
 };
@@ -83,7 +83,8 @@ export class CierresService {
       cierre = {
         id: this.deps.createId(),
         jornada: cmd.jornada,
-        categorias: cmd.categorias,
+        servicios: cmd.servicios,
+        productos: cmd.productos,
         status: 'BORRADOR',
         version: 0,
         idempotencyKey: ctx.idempotencyKey,
@@ -92,7 +93,7 @@ export class CierresService {
         confirmedAt: null,
       };
     } else {
-      cierre = { ...cierre, categorias: cmd.categorias };
+      cierre = { ...cierre, servicios: cmd.servicios, productos: cmd.productos };
     }
 
     await this.deps.cierres.save(cierre);
@@ -125,7 +126,8 @@ export class CierresService {
       cierre = {
         id: this.deps.createId(),
         jornada: cmd.jornada,
-        categorias: cmd.categorias,
+        servicios: cmd.servicios,
+        productos: cmd.productos,
         status: 'CONFIRMADO',
         version: 1,
         idempotencyKey: ctx.idempotencyKey,
@@ -134,7 +136,7 @@ export class CierresService {
         confirmedAt: ctx.now,
       };
     } else {
-      cierre = { ...cierre, categorias: cmd.categorias, status: 'CONFIRMADO', version: 1, confirmedAt: ctx.now };
+      cierre = { ...cierre, servicios: cmd.servicios, productos: cmd.productos, status: 'CONFIRMADO', version: 1, confirmedAt: ctx.now };
     }
 
     await this.deps.cierres.save(cierre);
@@ -186,7 +188,8 @@ export class CierresService {
 
     const updated: Cierre = {
       ...existing,
-      categorias: cmd.categorias,
+      servicios: cmd.servicios,
+      productos: cmd.productos,
       version: existing.version + 1,
     };
 
@@ -225,10 +228,16 @@ export class CierresService {
     if (!cmd.jornada.trim()) {
       return { ok: false, error: domainError('MISSING_REQUIRED_FIELD', 'La jornada es obligatoria.', true) };
     }
-    if (!cmd.categorias.servicios && !cmd.categorias.productos) {
+    if (!esCantidadValida(cmd.servicios) || !esCantidadValida(cmd.productos)) {
       return {
         ok: false,
-        error: domainError('CATEGORIA_REQUERIDA', 'Selecciona al menos una categoria.', true),
+        error: domainError('VALIDATION_FAILED', 'Las cantidades deben ser enteras no negativas.', true),
+      };
+    }
+    if (cmd.servicios + cmd.productos <= 0) {
+      return {
+        ok: false,
+        error: domainError('CATEGORIA_REQUERIDA', 'Ingresa la cantidad de servicios o productos del dia.', true),
       };
     }
 
@@ -285,7 +294,6 @@ export class CierresService {
         id: this.deps.createId(),
         cierreId,
         integranteId: i.integranteId,
-        categorias: i.categorias,
         base: i.base,
         comision: i.comision,
         propina: i.propina,

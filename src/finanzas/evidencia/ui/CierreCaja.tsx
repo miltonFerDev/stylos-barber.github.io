@@ -4,10 +4,8 @@ import { Historial } from './Historial';
 
 type Integrante = { id: string; displayName: string };
 type Money = { amount: string; currency: string };
-type Categorias = { servicios: boolean; productos: boolean };
 
 type IntegranteRegistro = {
-  categorias: Categorias;
   base: string;
   comision: string;
   propina: string;
@@ -21,7 +19,6 @@ type Movimiento = { monto: string; concepto: string };
 
 type DetalleIntegrante = {
   integranteId: string;
-  categorias: Categorias;
   base: Money;
   comision: Money;
   propina: Money;
@@ -54,20 +51,11 @@ function field(label: string, children: React.ReactNode) {
   );
 }
 
-function emptyRegistro(categorias: Categorias): IntegranteRegistro {
-  return {
-    categorias,
-    base: '',
-    comision: '',
-    propina: '',
-    coincide: null,
-    motivo: '',
-    efectivo: '',
-    transferencia: '',
-  };
+function emptyRegistro(): IntegranteRegistro {
+  return { base: '', comision: '', propina: '', coincide: null, motivo: '', efectivo: '', transferencia: '' };
 }
 
-const PASOS = ['Fecha y personal', 'Registro', 'Pago', 'Ingresos', 'Egresos', 'Resumen'];
+const PASOS = ['Fecha y totales', 'Registro', 'Pago', 'Ingresos', 'Egresos', 'Resumen'];
 
 export function CierreCaja() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -75,7 +63,8 @@ export function CierreCaja() {
 
   const [step, setStep] = useState(1);
   const [jornada, setJornada] = useState(today());
-  const [categorias, setCategorias] = useState<Categorias>({ servicios: true, productos: false });
+  const [servicios, setServicios] = useState('0');
+  const [productos, setProductos] = useState('0');
   const [selected, setSelected] = useState<string[]>([]);
   const [registros, setRegistros] = useState<Record<string, IntegranteRegistro>>({});
   const [ingresos, setIngresos] = useState<Movimiento[]>([]);
@@ -116,12 +105,15 @@ export function CierreCaja() {
       setConfirmado(true);
       setCierreId(cieData.cierre.id);
       setDetalle({ integrantes: cieData.integrantes ?? [], movimientos: cieData.movimientos ?? [] });
+      setServicios(String(cieData.cierre.servicios ?? 0));
+      setProductos(String(cieData.cierre.productos ?? 0));
     } else {
       setConfirmado(false);
       setCierreId(null);
       setDetalle(null);
       if (cieData.cierre) {
-        setCategorias(cieData.cierre.categorias ?? { servicios: true, productos: false });
+        setServicios(String(cieData.cierre.servicios ?? 0));
+        setProductos(String(cieData.cierre.productos ?? 0));
       }
     }
     setStatus('ready');
@@ -141,7 +133,7 @@ export function CierreCaja() {
         });
         return prev.filter((x) => x !== id);
       }
-      setRegistros((r) => ({ ...r, [id]: emptyRegistro(categorias) }));
+      setRegistros((r) => ({ ...r, [id]: emptyRegistro() }));
       return [...prev, id];
     });
   }
@@ -156,12 +148,12 @@ export function CierreCaja() {
   function command() {
     return {
       jornada,
-      categorias,
+      servicios: Number(servicios) || 0,
+      productos: Number(productos) || 0,
       integrantes: selected.map((id) => {
         const r = registros[id];
         return {
           integranteId: id,
-          categorias: r.categorias,
           base: r.base || '0',
           comision: r.comision || '0',
           propina: r.propina || '0',
@@ -201,7 +193,6 @@ export function CierreCaja() {
     const regs: Record<string, IntegranteRegistro> = {};
     for (const i of detalle.integrantes) {
       regs[i.integranteId] = {
-        categorias: i.categorias,
         base: i.base.amount,
         comision: i.comision.amount,
         propina: i.propina.amount,
@@ -211,7 +202,6 @@ export function CierreCaja() {
         transferencia: i.transferencia.amount,
       };
     }
-    setCategorias(detalle.integrantes.length > 0 ? detalle.integrantes[0].categorias : { servicios: true, productos: false });
     setSelected(sel);
     setRegistros(regs);
     setIngresos(detalle.movimientos.filter((m) => m.tipo === 'INGRESO').map((m) => ({ monto: m.monto.amount, concepto: m.concepto })));
@@ -265,7 +255,9 @@ export function CierreCaja() {
       <div className="mx-auto max-w-xl px-4 py-8">
         <header className="mb-6">
           <h1 className="text-2xl font-bold text-finText">Cierre de caja</h1>
-          <p className="mt-1 text-base text-finMuted">Jornada {jornada}</p>
+          <p className="mt-1 text-base text-finMuted">
+            Jornada {jornada} · {servicios} servicios · {productos} productos
+          </p>
         </header>
 
         <p className="mb-4 rounded-lg bg-finPositive/10 px-4 py-3 text-base text-finPositive">Cierre confirmado.</p>
@@ -333,17 +325,14 @@ export function CierreCaja() {
       {step === 1 && (
         <div className="space-y-4">
           {field('Fecha', <input className={inputClass} type="date" value={jornada} onChange={(e) => setJornada(e.target.value)} />)}
-          <div>
-            <p className="mb-1 text-base font-medium text-finText">Categorías</p>
-            <label className="flex items-center gap-2 py-1 text-base text-finText">
-              <input type="checkbox" checked={categorias.servicios} onChange={(e) => setCategorias((c) => ({ ...c, servicios: e.target.checked }))} />
-              Servicios
-            </label>
-            <label className="flex items-center gap-2 py-1 text-base text-finText">
-              <input type="checkbox" checked={categorias.productos} onChange={(e) => setCategorias((c) => ({ ...c, productos: e.target.checked }))} />
-              Productos
-            </label>
-          </div>
+          {field(
+            'Servicios (total del día)',
+            <input className={inputClass} type="number" min="0" step="1" value={servicios} onChange={(e) => setServicios(e.target.value)} />
+          )}
+          {field(
+            'Productos (total del día)',
+            <input className={inputClass} type="number" min="0" step="1" value={productos} onChange={(e) => setProductos(e.target.value)} />
+          )}
           <div>
             <p className="mb-1 text-base font-medium text-finText">Personal activo</p>
             {integrantes.map((i) => (
@@ -413,7 +402,9 @@ export function CierreCaja() {
       {step === 6 && (
         <div className="space-y-4">
           <p className="text-base text-finText">Fecha: <strong>{jornada}</strong></p>
-          <p className="text-base text-finText">Categorías: {categorias.servicios ? 'Servicios' : ''}{categorias.servicios && categorias.productos ? ' · ' : ''}{categorias.productos ? 'Productos' : ''}</p>
+          <p className="text-base text-finText">
+            Totales: {servicios} servicios · {productos} productos
+          </p>
           <div className="space-y-2">
             {selected.map((id) => {
               const r = registros[id];

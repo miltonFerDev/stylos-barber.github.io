@@ -166,14 +166,14 @@ El cierre es un **asistente secuencial de seis pasos**, de una jornada específi
 
 **Unicidad (decisión cerrada):** hay **un solo cierre por jornada**. Si hubo error, se **modifica** (corrección, §7); no se crea un segundo cierre.
 
-### C1. Fecha, categorías y personal activo
+### C1. Fecha, totales y personal activo
 
 **Propósito:** establecer el alcance de la jornada y determinar quiénes requieren registros individuales.
 
 **Orden visual y funcional:**
 
 1. Fecha operativa, seleccionable; por defecto, fecha actual.
-2. Dos opciones de selección independientes: **«Servicios»** y **«Productos»**. Indican qué categorías de actividad se consideran en el cierre.
+2. Dos campos de cantidad entera: **«Servicios»** y **«Productos»**, con el total del día de cada uno.
 3. Encabezado «Personal activo».
 4. Lista vertical de personas configuradas, cada una con casilla de selección.
 5. Opción **«Otro»** con identificación suficiente de la persona adicional cuando se selecciona.

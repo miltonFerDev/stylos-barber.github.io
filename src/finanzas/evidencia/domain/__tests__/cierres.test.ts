@@ -12,7 +12,6 @@ function integrante(overrides: Partial<IntegranteCierre> = {}): IntegranteCierre
     id: 'i-1',
     cierreId: 'c-1',
     integranteId: 'p-1',
-    categorias: { servicios: true, productos: false },
     base: { amount: '1000.00', currency: 'ARS' },
     comision: { amount: '500.00', currency: 'ARS' },
     propina: { amount: '100.00', currency: 'ARS' },

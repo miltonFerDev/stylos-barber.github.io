@@ -87,11 +87,11 @@ function setup(roles: Record<string, RoleCode[]> = {}) {
 function cmd(overrides: Partial<GuardarCierreCommand> = {}): GuardarCierreCommand {
   return {
     jornada: '2026-12-10',
-    categorias: { servicios: true, productos: false },
+    servicios: 10,
+    productos: 2,
     integrantes: [
       {
         integranteId: 'p-1',
-        categorias: { servicios: true, productos: false },
         base: { amount: '1000.00', currency: 'ARS' },
         comision: { amount: '500.00', currency: 'ARS' },
         propina: { amount: '100.00', currency: 'ARS' },
@@ -151,9 +151,9 @@ describe('CierresService.confirmar', () => {
     if (!result.ok) expect(result.error.code).toBe('MOTIVO_REQUERIDO');
   });
 
-  it('exige al menos una categoria', async () => {
+  it('exige al menos un servicio o producto', async () => {
     const { service } = setup();
-    const result = await service.confirmar(ctx(), cmd({ categorias: { servicios: false, productos: false } }));
+    const result = await service.confirmar(ctx(), cmd({ servicios: 0, productos: 0 }));
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('CATEGORIA_REQUERIDA');
@@ -182,7 +182,7 @@ describe('CierresService.corregir', () => {
       ...cmd(),
       cierreId: created.value.id,
       motivo: 'Ajuste de categoria',
-      categorias: { servicios: true, productos: true },
+      servicios: 12,
     });
 
     expect(result.ok).toBe(true);

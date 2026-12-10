@@ -3,11 +3,6 @@ import type { Money, UserId } from '../../domain/types';
 
 export type CierreStatus = 'BORRADOR' | 'CONFIRMADO';
 
-export type CategoriasSeleccion = {
-  servicios: boolean;
-  productos: boolean;
-};
-
 /**
  * Declaración consolidada de una jornada. Un solo cierre por jornada
  * (decision cerrada): ante error se corrige, no se crea otro.
@@ -15,7 +10,8 @@ export type CategoriasSeleccion = {
 export type Cierre = {
   id: string;
   jornada: string; // 'YYYY-MM-DD'
-  categorias: CategoriasSeleccion;
+  servicios: number; // total de servicios del día
+  productos: number; // total de productos del día
   status: CierreStatus;
   version: number;
   idempotencyKey: string;
@@ -46,7 +42,6 @@ export type IntegranteCierre = ImportesPago & {
   id: string;
   cierreId: string;
   integranteId: string;
-  categorias: CategoriasSeleccion;
   coincide: boolean | null; // null = sin responder
   motivo: string | null;
 };

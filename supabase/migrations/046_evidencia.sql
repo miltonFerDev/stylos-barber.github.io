@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS public.evidencia_arqueos (
 CREATE TABLE IF NOT EXISTS public.evidencia_cierres (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   jornada         date NOT NULL UNIQUE,
-  categorias      jsonb NOT NULL DEFAULT '{"servicios":false,"productos":false}'::jsonb,
+  servicios       integer NOT NULL DEFAULT 0 CHECK (servicios >= 0),
+  productos       integer NOT NULL DEFAULT 0 CHECK (productos >= 0),
   status          text NOT NULL DEFAULT 'BORRADOR' CHECK (status IN ('BORRADOR','CONFIRMADO')),
   version         integer NOT NULL DEFAULT 0,
   idempotency_key text NOT NULL,
@@ -57,7 +58,6 @@ CREATE TABLE IF NOT EXISTS public.evidencia_cierre_integrantes (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   cierre_id      uuid NOT NULL REFERENCES public.evidencia_cierres(id) ON DELETE CASCADE,
   integrante_id  uuid NOT NULL REFERENCES public.persons(id),
-  categorias     jsonb NOT NULL,
   base           numeric(18,2) NOT NULL DEFAULT 0,
   comision       numeric(18,2) NOT NULL DEFAULT 0,
   propina        numeric(18,2) NOT NULL DEFAULT 0,

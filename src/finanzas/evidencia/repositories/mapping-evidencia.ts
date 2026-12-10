@@ -50,7 +50,8 @@ export function mapCierre(row: DbRow): Cierre {
   return {
     id: String(row.id),
     jornada: String(row.jornada),
-    categorias: (row.categorias as Cierre['categorias']) ?? { servicios: false, productos: false },
+    servicios: Number(row.servicios),
+    productos: Number(row.productos),
     status: row.status as Cierre['status'],
     version: Number(row.version),
     idempotencyKey: String(row.idempotency_key),
@@ -65,7 +66,6 @@ export function mapIntegranteCierre(row: DbRow): IntegranteCierre {
     id: String(row.id),
     cierreId: String(row.cierre_id),
     integranteId: String(row.integrante_id),
-    categorias: row.categorias as IntegranteCierre['categorias'],
     base: dbToMoney(row.base),
     comision: dbToMoney(row.comision),
     propina: dbToMoney(row.propina),

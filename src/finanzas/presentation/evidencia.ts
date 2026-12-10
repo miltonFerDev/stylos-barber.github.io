@@ -18,15 +18,9 @@ function money(amount: string): Money {
   return { amount, currency: 'ARS' };
 }
 
-function parseCategorias(raw: unknown): { servicios: boolean; productos: boolean } {
-  const c = (raw ?? {}) as Record<string, unknown>;
-  return { servicios: Boolean(c.servicios), productos: Boolean(c.productos) };
-}
-
 function parseIntegrante(raw: Record<string, unknown>): IntegranteInput {
   return {
     integranteId: String(raw.integranteId ?? ''),
-    categorias: parseCategorias(raw.categorias),
     base: money(String(raw.base ?? '0')),
     comision: money(String(raw.comision ?? '0')),
     propina: money(String(raw.propina ?? '0')),
@@ -54,7 +48,8 @@ function parseCierreCommand(b: Record<string, unknown>): GuardarCierreCommand {
     : [];
   return {
     jornada: String(b.jornada ?? ''),
-    categorias: parseCategorias(b.categorias),
+    servicios: Number(b.servicios ?? 0),
+    productos: Number(b.productos ?? 0),
     integrantes,
     movimientos,
   };

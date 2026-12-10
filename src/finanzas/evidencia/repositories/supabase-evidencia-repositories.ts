@@ -125,7 +125,8 @@ export class SupabaseCierreRepository implements CierreRepository {
       {
         id: cierre.id,
         jornada: cierre.jornada,
-        categorias: cierre.categorias,
+        servicios: cierre.servicios,
+        productos: cierre.productos,
         status: cierre.status,
         version: cierre.version,
         idempotency_key: cierre.idempotencyKey,
@@ -163,7 +164,6 @@ export class SupabaseCierreDetalleRepository implements CierreDetalleRepository 
       id: i.id,
       cierre_id: i.cierreId,
       integrante_id: i.integranteId,
-      categorias: i.categorias,
       base: moneyToDb(i.base),
       comision: moneyToDb(i.comision),
       propina: moneyToDb(i.propina),
